@@ -227,6 +227,26 @@ tbody tr:hover td{background:var(--g50)}
 @keyframes tIn{from{transform:translateX(12px);opacity:0}to{transform:translateX(0);opacity:1}}
 @keyframes tOut{to{transform:translateX(12px);opacity:0}}
 .hidden{display:none!important}
+
+/* ---- スタッフカード（スマホ用） ---- */
+.staff-card-list{display:none;flex-direction:column;gap:10px;padding:12px}
+@media(max-width:700px){
+  .staff-tbl-wrap{display:none}
+  .staff-card-list{display:flex}
+}
+.staff-card{background:#fff;border:1px solid var(--g200);border-radius:var(--r);padding:14px;box-shadow:var(--sh)}
+@media(prefers-color-scheme:dark){.staff-card{background:var(--g100);border-color:var(--g200)}}
+.staff-card-top{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.staff-card-info{flex:1;min-width:0}
+.staff-card-name{font-size:14px;font-weight:700;color:var(--g900);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.staff-card-sub{font-size:11px;color:var(--g500);margin-top:1px}
+.staff-card-body{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px}
+.staff-card-item{background:var(--g50);border-radius:var(--rs);padding:6px 8px}
+@media(prefers-color-scheme:dark){.staff-card-item{background:var(--g50)}}
+.staff-card-item-label{font-size:10px;color:var(--g400);font-weight:600;letter-spacing:.04em;margin-bottom:2px}
+.staff-card-item-val{font-size:12px;font-weight:600;color:var(--g800)}
+.staff-card-actions{display:flex;gap:6px}
+.staff-card-actions .btn{flex:1;justify-content:center}
 .flex{display:flex}.items-center{align-items:center}.gap8{gap:8px}.gap6{gap:6px}
 .mt8{margin-top:8px}.mt12{margin-top:12px}.mb8{margin-bottom:8px}
 .mono{font-family:monospace;font-variant-numeric:tabular-nums}
@@ -359,10 +379,13 @@ tbody tr:hover td{background:var(--g50)}
     <div class="spacer"></div>
     <button class="btn btn-primary" onclick="openStaffModal()">＋ スタッフ追加</button>
   </div>
-  <div class="card"><div class="tbl-wrap"><table>
-    <thead><tr><th>社員番号</th><th>氏名</th><th>部署</th><th>打刻方法</th><th>権限</th><th>有給残</th><th>操作</th></tr></thead>
-    <tbody id="staffTbody"></tbody>
-  </table></div></div>
+  <div class="card">
+    <div class="staff-tbl-wrap tbl-wrap"><table>
+      <thead><tr><th>社員番号</th><th>氏名</th><th>部署</th><th>打刻方法</th><th>権限</th><th>有給残</th><th>操作</th></tr></thead>
+      <tbody id="staffTbody"></tbody>
+    </table></div>
+    <div class="staff-card-list" id="staffCardList"></div>
+  </div>
 </div>
 
 <!-- シフト管理 -->
@@ -1026,6 +1049,8 @@ function renderStaff(){
     return mq&&md;
   });
   const ml={manual:'手動打刻',ic:'ICカード',both:'両方'};
+
+  // テーブル（PC用）
   document.getElementById('staffTbody').innerHTML=staff.map((s,i)=>{
     const rem=(s.paidLeaveTotal||0)-(s.paidLeaveUsed||0);
     return`<tr>
@@ -1041,6 +1066,55 @@ function renderStaff(){
       </td>
     </tr>`;
   }).join('')||'<tr><td colspan="7" style="text-align:center;padding:24px;color:var(--g400)">該当するスタッフがいません</td></tr>';
+
+  // カード（スマホ用）
+  const cardEl=document.getElementById('staffCardList');
+  if(cardEl){
+    if(!staff.length){
+      cardEl.innerHTML='<div style="text-align:center;padding:24px;color:var(--g400)">該当するスタッフがいません</div>';
+    } else {
+      cardEl.innerHTML=staff.map((s,i)=>{
+        const rem=(s.paidLeaveTotal||0)-(s.paidLeaveUsed||0);
+        const remColor=rem<=2?'var(--red)':rem<=5?'var(--amber)':'var(--green)';
+        const badges=[
+          s.loginEnabled?'<span class="badge bd-teal">打刻ログイン</span>':'',
+          s.historyEnabled?'<span class="badge bd-gray">履歴閲覧</span>':'',
+          s.paidViewEnabled?'<span class="badge bd-purple">有給閲覧</span>':'',
+        ].filter(Boolean).join('');
+        return`<div class="staff-card">
+          <div class="staff-card-top">
+            <div class="av av-${s.avatarColor||AVC[i%4]}" style="width:40px;height:40px;font-size:15px">${s.name.slice(0,1)}</div>
+            <div class="staff-card-info">
+              <div class="staff-card-name">${s.name}</div>
+              <div class="staff-card-sub">${s.yomi||''} ／ ${s.id}</div>
+            </div>
+          </div>
+          <div class="staff-card-body">
+            <div class="staff-card-item">
+              <div class="staff-card-item-label">部署</div>
+              <div class="staff-card-item-val">${s.dept}</div>
+            </div>
+            <div class="staff-card-item">
+              <div class="staff-card-item-label">打刻方法</div>
+              <div class="staff-card-item-val">${ml[s.punchMethod]||s.punchMethod}</div>
+            </div>
+            <div class="staff-card-item">
+              <div class="staff-card-item-label">有給残日数</div>
+              <div class="staff-card-item-val" style="color:${remColor}">${rem}日 <span style="font-size:10px;color:var(--g400);font-weight:400">/ ${s.paidLeaveTotal||0}日</span></div>
+            </div>
+            <div class="staff-card-item">
+              <div class="staff-card-item-label">権限</div>
+              <div class="staff-card-item-val" style="font-size:11px">${badges||'<span style="color:var(--g400)">なし</span>'}</div>
+            </div>
+          </div>
+          <div class="staff-card-actions">
+            <button class="btn btn-secondary btn-sm" onclick="openStaffModal('${s.id}')">✏️ 編集</button>
+            <button class="btn btn-danger btn-sm" onclick="delStaff('${s.id}')">🗑 削除</button>
+          </div>
+        </div>`;
+      }).join('');
+    }
+  }
 }
 
 function openStaffModal(id){
