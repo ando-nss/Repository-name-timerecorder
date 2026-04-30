@@ -549,6 +549,43 @@ tbody tr:hover td{background:var(--g50)}
 </div>
 </div>
 
+<!-- 名称変更確認ダイアログ -->
+<div class="modal-bg" id="renameModal">
+<div class="modal">
+  <div class="modal-title" id="renameTitle">名称を変更</div>
+  <div style="margin-bottom:16px">
+    <div style="font-size:12px;color:var(--g500);margin-bottom:6px">変更前</div>
+    <div style="font-size:15px;font-weight:700;color:var(--g800);padding:8px 12px;background:var(--g50);border-radius:var(--rs)" id="renameOld"></div>
+  </div>
+  <div class="form-group">
+    <label class="form-label">変更後の名称</label>
+    <input class="form-control" id="renameNew" placeholder="新しい名称を入力">
+  </div>
+  <div style="background:var(--amber-l);border:1px solid #fcd34d;border-radius:var(--rs);padding:12px 14px;margin:12px 0">
+    <div style="font-size:12px;font-weight:700;color:var(--amber);margin-bottom:8px">⚠️ 過去の記録はどうしますか？</div>
+    <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;margin-bottom:8px">
+      <input type="radio" name="renameScope" value="all" id="scopeAll" style="margin-top:2px;accent-color:var(--blue)" checked>
+      <div>
+        <div style="font-size:13px;font-weight:600;color:var(--g800)">過去も含めて全て変更する</div>
+        <div style="font-size:11px;color:var(--g500);margin-top:1px">打刻記録・スタッフ情報の名称を全て新しい名称に更新します</div>
+      </div>
+    </label>
+    <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer">
+      <input type="radio" name="renameScope" value="future" id="scopeFuture" style="margin-top:2px;accent-color:var(--blue)">
+      <div>
+        <div style="font-size:13px;font-weight:600;color:var(--g800)">今後のみ変更する</div>
+        <div style="font-size:11px;color:var(--g500);margin-top:1px">過去の記録はそのまま残し、今後の登録・打刻から新しい名称を使います</div>
+      </div>
+    </label>
+  </div>
+  <div id="renameScopePreview" style="font-size:12px;color:var(--g600);padding:8px 12px;background:var(--g50);border-radius:var(--rs);margin-bottom:4px"></div>
+  <div class="modal-footer">
+    <button class="btn btn-secondary" onclick="closeModal('renameModal')">キャンセル</button>
+    <button class="btn btn-primary" onclick="execRename()">変更する</button>
+  </div>
+</div>
+</div>
+
 <div class="toast-wrap" id="toastWrap"></div>
 
 <script>
@@ -1248,13 +1285,150 @@ function updateBreakPreview(){
   if(el)el.textContent=`打刻時間: ${raw}分 ／ 休憩: ${b}分 ／ 実労働: ${Math.floor(actual/60)}時間${actual%60}分`;
 }
 
-/* 部署/場所 */
-function renderDepts(){const d=LS.get('tr_depts')||[];document.getElementById('deptListEl').innerHTML=d.map((x,i)=>`<div class="list-item"><span>${x}</span><button class="btn btn-danger btn-sm" onclick="removeDept(${i})">削除</button></div>`).join('')||'<div style="color:var(--g400);font-size:13px">部署がありません</div>';}
-function addDept(){const v=document.getElementById('newDeptInput').value.trim();if(!v)return;const d=LS.get('tr_depts')||[];if(d.includes(v)){showToast('既に存在します','warning');return;}d.push(v);LS.set('tr_depts',d);document.getElementById('newDeptInput').value='';renderDepts();showToast('追加しました','success');}
-function removeDept(i){const d=LS.get('tr_depts')||[];d.splice(i,1);LS.set('tr_depts',d);renderDepts();}
-function renderLocs(){const l=LS.get('tr_locations')||[];document.getElementById('locListEl').innerHTML=l.map((x,i)=>`<div class="list-item"><span>${x}</span><button class="btn btn-danger btn-sm" onclick="removeLoc(${i})">削除</button></div>`).join('')||'<div style="color:var(--g400);font-size:13px">場所がありません</div>';}
-function addLoc(){const v=document.getElementById('newLocInput').value.trim();if(!v)return;const l=LS.get('tr_locations')||[];l.push(v);LS.set('tr_locations',l);document.getElementById('newLocInput').value='';renderLocs();showToast('追加しました','success');}
-function removeLoc(i){const l=LS.get('tr_locations')||[];l.splice(i,1);LS.set('tr_locations',l);renderLocs();}
+/* ---- 部署/場所 ---- */
+
+/* 部署 */
+function renderDepts(){
+  const d=LS.get('tr_depts')||[];
+  document.getElementById('deptListEl').innerHTML=d.map((x,i)=>`
+    <div class="list-item">
+      <span style="font-size:13px;flex:1">${x}</span>
+      <button class="btn btn-secondary btn-sm" onclick="openRenameModal('dept',${i},'${x.replace(/'/g,"\'")}')">編集</button>
+      <button class="btn btn-danger btn-sm" onclick="removeDept(${i})">削除</button>
+    </div>`).join('')||'<div style="color:var(--g400);font-size:13px;padding:8px 0">部署がありません</div>';
+}
+
+function addDept(){
+  const v=document.getElementById('newDeptInput').value.trim();
+  if(!v)return;
+  const d=LS.get('tr_depts')||[];
+  if(d.includes(v)){showToast('既に存在します','warning');return;}
+  d.push(v);LS.set('tr_depts',d);
+  document.getElementById('newDeptInput').value='';
+  renderDepts();showToast('部署を追加しました','success');
+}
+
+function removeDept(i){
+  const d=LS.get('tr_depts')||[];
+  const name=d[i];
+  if(!confirm(`「${name}」を削除しますか？\n※この部署に所属するスタッフの部署情報は変更されません`))return;
+  d.splice(i,1);LS.set('tr_depts',d);
+  renderDepts();showToast('削除しました','success');
+}
+
+/* 場所 */
+function renderLocs(){
+  const l=LS.get('tr_locations')||[];
+  document.getElementById('locListEl').innerHTML=l.map((x,i)=>`
+    <div class="list-item">
+      <span style="font-size:13px;flex:1">${x}</span>
+      <button class="btn btn-secondary btn-sm" onclick="openRenameModal('loc',${i},'${x.replace(/'/g,"\'")}')">編集</button>
+      <button class="btn btn-danger btn-sm" onclick="removeLoc(${i})">削除</button>
+    </div>`).join('')||'<div style="color:var(--g400);font-size:13px;padding:8px 0">場所がありません</div>';
+}
+
+function addLoc(){
+  const v=document.getElementById('newLocInput').value.trim();
+  if(!v)return;
+  const l=LS.get('tr_locations')||[];
+  l.push(v);LS.set('tr_locations',l);
+  document.getElementById('newLocInput').value='';
+  renderLocs();showToast('打刻場所を追加しました','success');
+}
+
+function removeLoc(i){
+  const l=LS.get('tr_locations')||[];
+  const name=l[i];
+  if(!confirm(`「${name}」を削除しますか？\n※過去の打刻記録の場所名はそのまま残ります`))return;
+  l.splice(i,1);LS.set('tr_locations',l);
+  renderLocs();showToast('削除しました','success');
+}
+
+/* ---- 名称変更モーダル ---- */
+let _renameType=''; // 'dept' or 'loc'
+let _renameIdx=0;
+let _renameOldName='';
+
+function openRenameModal(type,idx,oldName){
+  _renameType=type;_renameIdx=idx;_renameOldName=oldName;
+  document.getElementById('renameTitle').textContent=type==='dept'?'部署名を変更':'打刻場所名を変更';
+  document.getElementById('renameOld').textContent=oldName;
+  document.getElementById('renameNew').value=oldName;
+  document.getElementById('scopeAll').checked=true;
+  updateRenamePreview();
+  openModal('renameModal');
+  // ラジオ変更でプレビュー更新
+  document.querySelectorAll('input[name="renameScope"]').forEach(el=>el.onchange=updateRenamePreview);
+  // 入力変更でプレビュー更新
+  document.getElementById('renameNew').oninput=updateRenamePreview;
+}
+
+function updateRenamePreview(){
+  const newName=document.getElementById('renameNew').value.trim();
+  const scope=document.querySelector('input[name="renameScope"]:checked')?.value||'all';
+  const el=document.getElementById('renameScopePreview');
+  if(!newName||newName===_renameOldName){el.textContent='新しい名称を入力してください';return;}
+  if(scope==='all'){
+    const recs=getRecords();
+    const staffList=LS.get('tr_staff')||[];
+    if(_renameType==='dept'){
+      const affectedStaff=staffList.filter(s=>s.dept===_renameOldName).length;
+      const affectedRecs=recs.filter(r=>r.staffName&&staffList.find(s=>s.id===r.staffId&&s.dept===_renameOldName)).length;
+      el.textContent=`スタッフ ${affectedStaff}名 の部署名、打刻記録への反映が行われます`;
+    } else {
+      const affectedRecs=recs.filter(r=>r.location===_renameOldName).length;
+      el.textContent=`過去の打刻記録 ${affectedRecs}件 の場所名が変更されます`;
+    }
+  } else {
+    el.textContent=`過去の記録はそのまま。今後の登録から「${newName}」を使用します`;
+  }
+}
+
+function execRename(){
+  const newName=document.getElementById('renameNew').value.trim();
+  const scope=document.querySelector('input[name="renameScope"]:checked')?.value||'all';
+  if(!newName){showToast('新しい名称を入力してください','error');return;}
+  if(newName===_renameOldName){closeModal('renameModal');return;}
+
+  if(_renameType==='dept'){
+    // リスト更新
+    const d=LS.get('tr_depts')||[];
+    if(d.includes(newName)&&newName!==_renameOldName){showToast('同じ名称の部署が既に存在します','error');return;}
+    d[_renameIdx]=newName;LS.set('tr_depts',d);
+
+    if(scope==='all'){
+      // スタッフの部署名を更新
+      const staffList=LS.get('tr_staff')||[];
+      staffList.forEach(s=>{if(s.dept===_renameOldName)s.dept=newName;});
+      LS.set('tr_staff',staffList);
+      // スタッフ名ベースで打刻記録の部署表示は staffAPI から引くので記録は不要
+      showToast(`「${_renameOldName}」→「${newName}」に変更しました（スタッフ情報も更新）`,'success');
+    } else {
+      showToast(`「${newName}」を登録しました。過去の記録はそのままです`,'success');
+    }
+    renderDepts();renderStaff();
+
+  } else {
+    // 打刻場所
+    const l=LS.get('tr_locations')||[];
+    if(l.includes(newName)&&newName!==_renameOldName){showToast('同じ名称の場所が既に存在します','error');return;}
+    l[_renameIdx]=newName;LS.set('tr_locations',l);
+
+    if(scope==='all'){
+      // 過去の打刻記録の location を更新
+      const recs=getRecords();
+      let count=0;
+      recs.forEach(r=>{if(r.location===_renameOldName){r.location=newName;count++;}});
+      LS.set('tr_records',recs);
+      showToast(`「${_renameOldName}」→「${newName}」に変更しました（打刻記録 ${count}件 を更新）`,'success');
+    } else {
+      showToast(`「${newName}」を登録しました。過去の記録はそのままです`,'success');
+    }
+    renderLocs();
+  }
+
+  closeModal('renameModal');
+}
 
 /* CSV */
 function initExpSelects(){
