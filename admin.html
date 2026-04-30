@@ -376,7 +376,12 @@ tbody tr:hover td{background:var(--g50)}
         <div class="break-dur-row"><span style="font-size:12px;color:var(--g600);white-space:nowrap">労働時間が</span><input class="form-control" id="bd1_h" type="number" min="1" max="12" value="8" style="width:56px"><span style="font-size:12px;color:var(--g600);white-space:nowrap">時間超 →</span><input class="form-control" id="bd1_m" type="number" min="1" max="120" value="60" style="width:56px"><span style="font-size:12px;color:var(--g600);white-space:nowrap">分の休憩</span></div>
       </div>
       <div style="background:var(--blue-l);padding:8px 12px;border-radius:var(--rs);font-size:12px;margin-top:12px;font-family:monospace" id="breakPreview"></div>
-      <div style="margin-top:12px"><button class="btn btn-primary" onclick="saveBreakSettings()">休憩設定を保存</button></div>
+      <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--g100)">
+        <div style="font-size:12px;font-weight:700;color:var(--g700);margin-bottom:8px">🔘 スタッフ側の休憩ボタン</div>
+        <div style="font-size:12px;color:var(--g500);margin-bottom:8px">有効にするとスタッフの打刻画面に休憩ボタンが表示されます。押した時刻が優先されます。スタッフ個別にも設定可能です。</div>
+        <div class="toggle-row" style="border:none;padding:0;margin-bottom:10px"><div><div class="toggle-lbl">全スタッフに休憩ボタンを表示</div></div><input type="checkbox" id="setBreakBtnGlobal"></div>
+      </div>
+      <div style="margin-top:10px"><button class="btn btn-primary" onclick="saveBreakSettings()">休憩設定を保存</button></div>
     </div>
   </div>
   <div class="card mb8">
@@ -404,7 +409,7 @@ tbody tr:hover td{background:var(--g50)}
   <div class="modal-title" id="staffModalTitle">スタッフ追加</div>
   <input type="hidden" id="editStaffId">
   <div class="form-grid2">
-    <div class="form-group"><label class="form-label">社員番号 *</label><input class="form-control" id="fId"></div>
+    <div class="form-group"><label class="form-label">社員番号</label><div style="padding:8px 10px;background:var(--g50);border:1px solid var(--g200);border-radius:var(--rs);font-size:13px;font-family:monospace;color:var(--g600)" id="fIdDisplay">自動採番</div><input type="hidden" id="fId"></div>
     <div class="form-group"><label class="form-label">氏名 *</label><input class="form-control" id="fName"></div>
     <div class="form-group"><label class="form-label">よみがな</label><input class="form-control" id="fYomi"></div>
     <div class="form-group"><label class="form-label">部署</label><select class="form-control" id="fDept"></select></div>
@@ -416,6 +421,8 @@ tbody tr:hover td{background:var(--g50)}
   <div style="background:var(--g50);border-radius:var(--rs);padding:10px;margin-top:4px">
     <div class="toggle-row"><div><div class="toggle-lbl">打刻ログイン許可</div><div class="toggle-sub">自分でログインして打刻</div></div><input type="checkbox" id="fLogin"></div>
     <div class="toggle-row"><div><div class="toggle-lbl">打刻履歴の閲覧</div><div class="toggle-sub">自分の履歴を確認</div></div><input type="checkbox" id="fHist"></div>
+    <div class="toggle-row"><div><div class="toggle-lbl">有給残日数の閲覧</div><div class="toggle-sub">スタッフ画面で有給残を確認できる</div></div><input type="checkbox" id="fPaidView"></div>
+    <div class="toggle-row"><div><div class="toggle-lbl">スタッフ側の休憩ボタンを有効化</div><div class="toggle-sub">打刻画面に休憩ボタンを表示し実績を優先</div></div><input type="checkbox" id="fBreakBtn"></div>
   </div>
   <div class="modal-footer"><button class="btn btn-secondary" onclick="closeModal('staffModal')">キャンセル</button><button class="btn btn-primary" onclick="saveStaff()">保存</button></div>
 </div>
@@ -475,6 +482,14 @@ const dateStr=(d=new Date())=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d
 const fmtDate=str=>{const d=new Date(str+'T00:00:00');return`${d.getMonth()+1}/${d.getDate()}(${'日月火水木金土'[d.getDay()]})`;};
 const diffMin=(t1,t2)=>{if(!t1||!t2)return 0;const[h1,m1]=t1.split(':').map(Number);const[h2,m2]=t2.split(':').map(Number);return(h2*60+m2)-(h1*60+m1);};
 const minToHM=m=>{const h=Math.floor(Math.abs(m)/60);const mn=Math.abs(m)%60;return`${h}h${pad(mn)}m`;};
+// CSV用: "1時間30分 (1.5h)" 形式
+const minToCSV=m=>{
+  if(m===''||m===null||m===undefined||m==='')return'';
+  const mins=Number(m);if(isNaN(mins)||mins<0)return'';
+  const h=Math.floor(mins/60);const mn=mins%60;
+  const decimal=Math.round(mins/60*100)/100;
+  return`${h}時間${mn}分 (${decimal}h)`;
+};
 const uid=()=>Math.random().toString(36).slice(2)+Date.now().toString(36);
 const LS={get:k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set:(k,v)=>localStorage.setItem(k,JSON.stringify(v))};
 const FLAG={late:'遅刻',paid:'有給休暇',special:'特別休暇',absent:'欠勤',holiday:'休日労働'};
@@ -484,7 +499,12 @@ const AVC=['blue','teal','amber','red'];
 const sess=LS.get('tr_session');
 if(!sess||sess.role!=='admin'||Date.now()-sess.ts>8*60*60*1000){window.location.href='index.html';}
 
-function calcBreakMin(inT,outT,s){
+function calcBreakMin(inT,outT,s,breaks){
+  // スタッフが休憩ボタンを押した実績がある場合はそれを最優先
+  if(breaks&&breaks.length>0){
+    const actual=breaks.filter(b=>b.start&&b.end).reduce((sum,b)=>sum+diffMin(b.start,b.end),0);
+    if(actual>0)return actual;
+  }
   if(!inT||!outT)return 0;
   const type=s.breakType||'time';const raw=diffMin(inT,outT);let bMin=0;
   if(type==='manual')return 0;
@@ -510,7 +530,7 @@ function monthlySummary(staffId,ym){
   const s=LS.get('tr_settings')||{workStart:'09:00',workEnd:'18:00'};
   const stdMin=diffMin(s.workStart,s.workEnd)-calcBreakMin(s.workStart,s.workEnd,s);
   let days=0,totalMin=0,otMin=0,late=0,paid=0;
-  recs.forEach(r=>{days++;const b=calcBreakMin(r.in,r.out,s);const m=Math.max(0,diffMin(r.in,r.out)-b);totalMin+=m;if(m>stdMin)otMin+=m-stdMin;if(r.flag==='late')late++;if(r.flag==='paid')paid++;});
+  recs.forEach(r=>{days++;const b=calcBreakMin(r.in,r.out,s,r.breaks);const m=Math.max(0,diffMin(r.in,r.out)-b);totalMin+=m;if(m>stdMin)otMin+=m-stdMin;if(r.flag==='late')late++;if(r.flag==='paid')paid++;});
   return{days,totalMin,otMin,late,paid};
 }
 
@@ -677,7 +697,7 @@ function renderAtt(){
   }
 
   document.getElementById('attTbody').innerHTML=recs.map(r=>{
-    const bMin=calcBreakMin(r.in,r.out,s);
+    const bMin=calcBreakMin(r.in,r.out,s,r.breaks);
     const dur=(r.in&&r.out)?minToHM(Math.max(0,diffMin(r.in,r.out)-bMin)):'─';
     const badge=r.flag?`<span class="badge ${FCLASS[r.flag]||''}">${FLAG[r.flag]||r.flag}</span>`:'─';
     const isEdited=r.editCount>0||r.isManual||r.editedBy==='admin(approved)';
@@ -796,29 +816,41 @@ function openStaffModal(id){
     const s=getStaff().find(x=>x.id===id);if(!s)return;
     document.getElementById('staffModalTitle').textContent='スタッフ編集';
     document.getElementById('editStaffId').value=s.id;
-    document.getElementById('fId').value=s.id;document.getElementById('fId').disabled=true;
+    document.getElementById('fId').value=s.id;
+    document.getElementById('fIdDisplay').textContent=s.id;
     document.getElementById('fName').value=s.name;document.getElementById('fYomi').value=s.yomi||'';
     document.getElementById('fDept').value=s.dept;document.getElementById('fPunch').value=s.punchMethod||'manual';
-    document.getElementById('fLogin').checked=!!s.loginEnabled;document.getElementById('fHist').checked=!!s.historyEnabled;
+    document.getElementById('fLogin').checked=!!s.loginEnabled;document.getElementById('fHist').checked=!!s.historyEnabled;document.getElementById('fPaidView').checked=!!s.paidViewEnabled;document.getElementById('fBreakBtn').checked=!!s.breakBtnEnabled;
     document.getElementById('fPass').value='';document.getElementById('fPass').placeholder='変更する場合のみ';
     document.getElementById('fPaidTotal').value=s.paidLeaveTotal||10;
     document.getElementById('fPaidUsed').value=s.paidLeaveUsed||0;
   } else {
     document.getElementById('staffModalTitle').textContent='スタッフ追加';
-    document.getElementById('editStaffId').value='';document.getElementById('fId').value='';document.getElementById('fId').disabled=false;
+    document.getElementById('editStaffId').value='';
+    // 自動採番
+    const nextId=genStaffId();
+    document.getElementById('fId').value=nextId;
+    document.getElementById('fIdDisplay').textContent=nextId;
     document.getElementById('fName').value='';document.getElementById('fYomi').value='';
-    document.getElementById('fPunch').value='manual';document.getElementById('fLogin').checked=true;document.getElementById('fHist').checked=false;
+    document.getElementById('fPunch').value='manual';document.getElementById('fLogin').checked=true;document.getElementById('fHist').checked=false;document.getElementById('fPaidView').checked=true;document.getElementById('fBreakBtn').checked=false;
     document.getElementById('fPass').value='';document.getElementById('fPass').placeholder='ログイン用パスワード';
     document.getElementById('fPaidTotal').value=10;document.getElementById('fPaidUsed').value=0;
   }
   openModal('staffModal');
 }
 
+function genStaffId(){
+  const list=LS.get('tr_staff')||[];
+  // S + 3桁連番（既存の最大番号+1）
+  const nums=list.map(s=>{const m=s.id.match(/^S(\d+)$/);return m?parseInt(m[1]):0;});
+  const next=(nums.length?Math.max(...nums):0)+1;
+  return 'S'+String(next).padStart(3,'0');
+}
 function saveStaff(){
   const editId=document.getElementById('editStaffId').value;
   const id=document.getElementById('fId').value.trim();const name=document.getElementById('fName').value.trim();
   if(!id||!name){showToast('社員番号と氏名は必須です','error');return;}
-  const data={id,name,yomi:document.getElementById('fYomi').value.trim(),dept:document.getElementById('fDept').value,punchMethod:document.getElementById('fPunch').value,loginEnabled:document.getElementById('fLogin').checked,historyEnabled:document.getElementById('fHist').checked,active:true,avatarColor:AVC[getStaff().length%4],paidLeaveTotal:parseInt(document.getElementById('fPaidTotal').value)||10,paidLeaveUsed:parseInt(document.getElementById('fPaidUsed').value)||0};
+  const data={id,name,yomi:document.getElementById('fYomi').value.trim(),dept:document.getElementById('fDept').value,punchMethod:document.getElementById('fPunch').value,loginEnabled:document.getElementById('fLogin').checked,historyEnabled:document.getElementById('fHist').checked,paidViewEnabled:document.getElementById('fPaidView').checked,breakBtnEnabled:document.getElementById('fBreakBtn').checked,active:true,avatarColor:AVC[getStaff().length%4],paidLeaveTotal:parseInt(document.getElementById('fPaidTotal').value)||10,paidLeaveUsed:parseInt(document.getElementById('fPaidUsed').value)||0};
   const pass=document.getElementById('fPass').value;if(pass)data.password=pass;
   let list=LS.get('tr_staff')||[];
   if(editId){const idx=list.findIndex(s=>s.id===editId);if(idx>=0)list[idx]={...list[idx],...data};}
@@ -961,7 +993,7 @@ function loadSettings(){
   const s=LS.get('tr_settings')||{};
   document.getElementById('setCompany').value=s.companyName||'';document.getElementById('setBranch').value=s.branchName||'';
   document.getElementById('setClosing').value=s.closingDay||31;document.getElementById('setStart').value=s.workStart||'09:00';document.getElementById('setEnd').value=s.workEnd||'18:00';
-  document.getElementById('setBreakType').value=s.breakType||'time';onBreakTypeChange();
+  document.getElementById('setBreakType').value=s.breakType||'time';onBreakTypeChange();if(document.getElementById('setBreakBtnGlobal'))document.getElementById('setBreakBtnGlobal').checked=!!s.breakBtnGlobal;
   renderBreakTimeList(s.breakTimes||[{start:'12:00',end:'13:00'}]);
   const durs=s.breakDurations||[{hours:6,mins:45},{hours:8,mins:60}];
   durs.forEach((d,i)=>{const he=document.getElementById(`bd${i}_h`);const me=document.getElementById(`bd${i}_m`);if(he)he.value=d.hours;if(me)me.value=d.mins;});
@@ -1011,7 +1043,7 @@ function saveBreakSettings(){
   const s=LS.get('tr_settings')||{};
   s.breakType=document.getElementById('setBreakType').value;s.breakTimes=_breakTimes;
   s.breakDurations=[{hours:parseInt(document.getElementById('bd0_h').value)||6,mins:parseInt(document.getElementById('bd0_m').value)||45},{hours:parseInt(document.getElementById('bd1_h').value)||8,mins:parseInt(document.getElementById('bd1_m').value)||60}];
-  LS.set('tr_settings',s);showToast('休憩設定を保存しました','success');updateBreakPreview();
+  s.breakBtnGlobal=document.getElementById('setBreakBtnGlobal')?.checked||false;LS.set('tr_settings',s);showToast('休憩設定を保存しました','success');updateBreakPreview();
 }
 function updateBreakPreview(){
   const s=LS.get('tr_settings')||{};
@@ -1045,14 +1077,14 @@ function expDaily(){
   let recs=getRecords().filter(r=>r.date.startsWith(ym));if(sid)recs=recs.filter(r=>r.staffId===sid);
   recs.sort((a,b)=>a.date.localeCompare(b.date));
   const s=LS.get('tr_settings')||{};const staff=LS.get('tr_staff')||[];
-  const rows=recs.map(r=>{const st=staff.find(x=>x.id===r.staffId);const b=calcBreakMin(r.in,r.out,s);const dur=(r.in&&r.out)?Math.max(0,diffMin(r.in,r.out)-b):'';return[r.date,r.staffId,r.staffName,st?.dept||'',r.in||'',r.out||'',b,dur,flagJa(r.flag),r.location||'',r.memo||''];});
-  csvExport([['日付','社員番号','氏名','部署','出勤','退勤','休憩(分)','実労働(分)','備考','場所','メモ'],...rows],`日次集計_${ym}.csv`);showToast('CSV出力しました','success');
+  const rows=recs.map(r=>{const st=staff.find(x=>x.id===r.staffId);const b=calcBreakMin(r.in,r.out,s,r.breaks);const durMin=(r.in&&r.out)?Math.max(0,diffMin(r.in,r.out)-b):'';return[r.date,r.staffId,r.staffName,st?.dept||'',r.in||'',r.out||'',minToCSV(b),minToCSV(durMin),flagJa(r.flag),r.location||'',r.memo||''];});
+  csvExport([['日付','社員番号','氏名','部署','出勤時刻','退勤時刻','休憩時間','実労働時間','備考','打刻場所','メモ'],...rows],`日次集計_${ym}.csv`);showToast('CSV出力しました','success');
 }
 function expMonthly(){
   const ym=document.getElementById('expMonth').value;const sid=document.getElementById('expStaff').value;
   const staff=sid?[getStaff().find(s=>s.id===sid)].filter(Boolean):getStaff();
-  const rows=staff.map(s=>{const sm=monthlySummary(s.id,ym);const rem=(s.paidLeaveTotal||0)-(s.paidLeaveUsed||0);return[s.id,s.name,s.dept,sm.days,sm.totalMin,sm.otMin,sm.late,s.paidLeaveUsed||0,rem];});
-  csvExport([['社員番号','氏名','部署','出勤日数','総労働(分)','時間外(分)','遅刻回数','有給消化日数','有給残日数'],...rows],`月次集計_${ym}.csv`);showToast('CSV出力しました','success');
+  const rows=staff.map(s=>{const sm=monthlySummary(s.id,ym);const rem=(s.paidLeaveTotal||0)-(s.paidLeaveUsed||0);return[s.id,s.name,s.dept,sm.days,minToCSV(sm.totalMin),minToCSV(sm.otMin),sm.late,s.paidLeaveUsed||0,rem];});
+  csvExport([['社員番号','氏名','部署','出勤日数','総実労働時間','時間外労働時間','遅刻回数','有給消化日数','有給残日数'],...rows],`月次集計_${ym}.csv`);showToast('CSV出力しました','success');
 }
 function expRaw(){
   const ym=document.getElementById('expMonth').value;const sid=document.getElementById('expStaff').value;

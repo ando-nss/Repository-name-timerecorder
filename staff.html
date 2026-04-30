@@ -228,6 +228,28 @@ body{font-family:var(--font);background:var(--g50);color:var(--g800);font-size:1
       </div>
     </div>
 
+    <!-- 休憩ボタン -->
+    <div id="breakBtnArea" class="hidden">
+      <div style="background:#fff;border:1px solid var(--g200);border-radius:var(--rl);box-shadow:var(--sh);padding:14px 16px;margin-bottom:12px">
+        <div style="font-size:10px;font-weight:700;color:var(--g400);letter-spacing:.06em;text-transform:uppercase;margin-bottom:10px">休憩</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:8px">
+          <div>
+            <div style="font-size:10px;color:var(--g400);margin-bottom:3px">開始</div>
+            <div style="font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--amber)" id="breakInDisp">--:--</div>
+          </div>
+          <div>
+            <div style="font-size:10px;color:var(--g400);margin-bottom:3px">終了</div>
+            <div style="font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--g400)" id="breakOutDisp">--:--</div>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <button id="btnBreakIn" onclick="doBreakPunch('in')" style="padding:10px;border:none;border-radius:var(--r);background:var(--amber-l);color:var(--amber);font-size:13px;font-weight:700;cursor:pointer;font-family:var(--font)">☕ 休憩開始</button>
+          <button id="btnBreakOut" onclick="doBreakPunch('out')" style="padding:10px;border:none;border-radius:var(--r);background:var(--g100);color:var(--g500);font-size:13px;font-weight:700;cursor:pointer;font-family:var(--font)" disabled>🔙 休憩終了</button>
+        </div>
+        <div style="font-size:10px;color:var(--g400);margin-top:6px;text-align:center" id="breakTotalDisp"></div>
+      </div>
+    </div>
+
     <!-- メモ -->
     <div class="memo-wrap">
       <div class="memo-label">退勤メモ（任意）</div>
@@ -338,6 +360,72 @@ function init(){
   renderSummary();
   renderShiftBadge();
   document.getElementById('reqDate').value=dateStr();
+  initBreakBtn();
+}
+
+function initBreakBtn(){
+  const staffData=(LS.get('tr_staff')||[]).find(s=>s.id===sess.id);
+  const settings=LS.get('tr_settings')||{};
+  const show=staffData?.breakBtnEnabled||settings.breakBtnGlobal||false;
+  const area=document.getElementById('breakBtnArea');
+  if(area)area.classList.toggle('hidden',!show);
+  if(show)loadTodayBreak();
+}
+
+function loadTodayBreak(){
+  const today=dateStr();
+  const recs=LS.get('tr_records')||[];
+  const rec=recs.find(r=>r.staffId===sess.id&&r.date===today);
+  if(!rec)return;
+  const breaks=rec.breaks||[];
+  if(breaks.length>0){
+    const last=breaks[breaks.length-1];
+    document.getElementById('breakInDisp').textContent=last.start||'--:--';
+    if(last.end){
+      document.getElementById('breakOutDisp').textContent=last.end;
+      document.getElementById('btnBreakIn').disabled=false;
+      document.getElementById('btnBreakOut').disabled=true;
+    } else {
+      document.getElementById('btnBreakIn').disabled=true;
+      document.getElementById('btnBreakOut').disabled=false;
+      document.getElementById('btnBreakIn').style.opacity='0.4';
+    }
+    // 合計休憩時間
+    const total=breaks.filter(b=>b.start&&b.end).reduce((s,b)=>s+diffMin(b.start,b.end),0);
+    if(total>0)document.getElementById('breakTotalDisp').textContent=`本日の休憩合計: ${Math.floor(total/60)}時間${String(total%60).padStart(2,'0')}分`;
+  }
+}
+
+function doBreakPunch(type){
+  const today=dateStr();
+  const now=nowTime();
+  const list=LS.get('tr_records')||[];
+  const idx=list.findIndex(r=>r.staffId===sess.id&&r.date===today);
+  if(idx<0){showToast('先に出勤打刻をしてください','warning');return;}
+  const breaks=list[idx].breaks||[];
+  if(type==='in'){
+    if(breaks.length>0&&!breaks[breaks.length-1].end){showToast('休憩はすでに開始しています','warning');return;}
+    breaks.push({start:now,end:''});
+    document.getElementById('breakInDisp').textContent=now;
+    document.getElementById('breakOutDisp').textContent='--:--';
+    document.getElementById('btnBreakIn').disabled=true;
+    document.getElementById('btnBreakIn').style.opacity='0.4';
+    document.getElementById('btnBreakOut').disabled=false;
+    showToast(`休憩開始 ${now}`,'success');
+  } else {
+    if(!breaks.length||breaks[breaks.length-1].end){showToast('休憩が開始されていません','warning');return;}
+    breaks[breaks.length-1].end=now;
+    document.getElementById('breakOutDisp').textContent=now;
+    document.getElementById('btnBreakIn').disabled=false;
+    document.getElementById('btnBreakIn').style.opacity='1';
+    document.getElementById('btnBreakOut').disabled=true;
+    // 合計
+    const total=breaks.filter(b=>b.start&&b.end).reduce((s,b)=>s+diffMin(b.start,b.end),0);
+    document.getElementById('breakTotalDisp').textContent=`本日の休憩合計: ${Math.floor(total/60)}時間${String(total%60).padStart(2,'0')}分`;
+    showToast(`休憩終了 ${now}（${total}分）`,'success');
+  }
+  list[idx].breaks=breaks;
+  LS.set('tr_records',list);
 }
 
 function startClock(){
@@ -369,6 +457,11 @@ function renderSummary(){
     {label:`有給残${paid-paidUsed}日`,cls:'chip-purple'},
   ];
   if(lateCount>0)chips.push({label:`遅刻${lateCount}回`,cls:'chip-red'});
+  // 有給閲覧権限がない場合は有給チップを除去
+  const staffData=(LS.get('tr_staff')||[]).find(s=>s.id===sess.id);
+  if(!staffData?.paidViewEnabled){
+    const pi=chips.findIndex(c=>c.label.includes('有給'));if(pi>=0)chips.splice(pi,1);
+  }
   bar.innerHTML=chips.map(c=>`<div class="chip ${c.cls}">${c.label}</div>`).join('');
 }
 
