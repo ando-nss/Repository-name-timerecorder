@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>打刻 | タイムレコーダー</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --blue:#1A56DB;--blue-d:#1240A8;--blue-l:#EBF0FF;
+  --teal:#0D9488;--teal-l:#CCFBF1;
+  --green:#16A34A;--green-l:#DCFCE7;
+  --red:#DC2626;--red-l:#FEE2E2;
+  --amber:#D97706;--amber-l:#FEF3C7;
+  --purple:#7C3AED;--purple-l:#EDE9FE;
+  --g50:#F8FAFC;--g100:#F1F5F9;--g200:#E2E8F0;--g300:#CBD5E1;
+  --g400:#94A3B8;--g500:#64748B;--g600:#475569;--g700:#334155;
+  --g800:#1E293B;--g900:#0F172A;
+  --font:'Helvetica Neue',Arial,'Hiragino Kaku Gothic ProN',sans-serif;
+  --r:10px;--rl:16px;--rs:6px;--sh:0 1px 3px rgba(0,0,0,.08),0 1px 2px rgba(0,0,0,.06);
+}
+@media(prefers-color-scheme:dark){:root{
+  --g50:#0F172A;--g100:#1E293B;--g200:#334155;--g300:#475569;
+  --g400:#64748B;--g500:#94A3B8;--g600:#CBD5E1;--g700:#E2E8F0;
+  --g800:#F1F5F9;--g900:#F8FAFC;
+  --blue-l:#1e3a6e;--teal-l:#134e4a;--green-l:#14532d;--red-l:#7f1d1d;--amber-l:#713f12;--purple-l:#2e1065;
+}}
+body{font-family:var(--font);background:var(--g50);color:var(--g800);font-size:14px;min-height:100vh;padding-bottom:80px}
+
+/* Header */
+.hdr{background:#fff;border-bottom:1px solid var(--g200);height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;position:sticky;top:0;z-index:100}
+@media(prefers-color-scheme:dark){.hdr{background:var(--g100);border-color:var(--g200)}}
+.logo{display:flex;align-items:center;gap:8px;text-decoration:none}
+.logo-icon{width:28px;height:28px;background:var(--blue);border-radius:7px;display:flex;align-items:center;justify-content:center}
+.logo-icon svg{width:16px;height:16px;fill:none;stroke:white;stroke-width:2;stroke-linecap:round}
+.logo-name{font-size:14px;font-weight:700;color:var(--g900)}
+.logo-name span{color:var(--blue)}
+.hdr-right{display:flex;align-items:center;gap:8px}
+.hdr-name{font-size:12px;color:var(--g500)}
+.btn-sm{padding:5px 12px;border:1px solid var(--g200);border-radius:var(--rs);background:#fff;font-size:12px;font-weight:600;cursor:pointer;color:var(--g600);font-family:var(--font)}
+@media(prefers-color-scheme:dark){.btn-sm{background:var(--g100);border-color:var(--g200);color:var(--g700)}}
+.btn-sm:hover{background:var(--g100)}
+
+/* Nav */
+.nav{background:#fff;border-bottom:1px solid var(--g200);display:flex;padding:0 16px;overflow-x:auto}
+@media(prefers-color-scheme:dark){.nav{background:var(--g100);border-color:var(--g200)}}
+.ntab{padding:11px 14px;font-size:13px;font-weight:600;color:var(--g500);cursor:pointer;border:none;background:none;border-bottom:2px solid transparent;font-family:var(--font);white-space:nowrap;margin-bottom:-1px}
+.ntab:hover{color:var(--g800)}
+.ntab.active{color:var(--blue);border-bottom-color:var(--blue)}
+
+/* Main */
+.main{max-width:480px;margin:0 auto;padding:16px}
+
+/* Summary chips */
+.summary-bar{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.chip{padding:5px 10px;border-radius:20px;font-size:12px;font-weight:600;display:flex;align-items:center;gap:4px}
+.chip-blue{background:var(--blue-l);color:var(--blue)}
+.chip-green{background:var(--green-l);color:var(--green)}
+.chip-amber{background:var(--amber-l);color:var(--amber)}
+.chip-purple{background:var(--purple-l);color:var(--purple)}
+.chip-red{background:var(--red-l);color:var(--red)}
+
+/* Clock */
+.clock-card{background:#fff;border:1px solid var(--g200);border-radius:var(--rl);box-shadow:var(--sh);padding:24px 20px 18px;text-align:center;margin-bottom:14px}
+@media(prefers-color-scheme:dark){.clock-card{background:var(--g100);border-color:var(--g200)}}
+.clock-date{font-size:12px;color:var(--g500);margin-bottom:4px}
+.clock-disp{font-size:52px;font-weight:700;color:var(--g900);letter-spacing:-2px;font-variant-numeric:tabular-nums;line-height:1}
+.clock-sec{font-size:12px;color:var(--g400);margin-top:6px}
+.shift-badge{display:inline-flex;align-items:center;gap:5px;background:var(--blue-l);color:var(--blue);padding:4px 10px;border-radius:20px;font-size:11px;font-weight:600;margin-top:8px}
+
+/* Staff bar */
+.staff-bar{background:var(--blue-l);border-radius:var(--r);padding:11px 14px;display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.av{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;flex-shrink:0}
+.av-blue{background:#BFDBFE;color:#1E40AF}.av-teal{background:var(--teal-l);color:var(--teal)}
+.av-amber{background:var(--amber-l);color:var(--amber)}.av-red{background:var(--red-l);color:var(--red)}
+.staff-bar .sname{font-size:14px;font-weight:700;color:var(--blue)}
+.staff-bar .sdept{font-size:11px;color:var(--g500)}
+
+/* Punch grid */
+.punch-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+.punch-card{background:#fff;border:1px solid var(--g200);border-radius:var(--rl);box-shadow:var(--sh);padding:16px;display:flex;flex-direction:column;gap:10px}
+@media(prefers-color-scheme:dark){.punch-card{background:var(--g100);border-color:var(--g200)}}
+.ptitle{font-size:10px;font-weight:700;color:var(--g400);letter-spacing:.06em;text-transform:uppercase}
+.ptime{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--g300)}
+.ptime.in{color:var(--teal)}.ptime.out{color:var(--blue)}
+.pstat{font-size:11px;display:flex;align-items:center;gap:4px;color:var(--g400)}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--g300);flex-shrink:0}
+.dot.g{background:var(--green)}.dot.b{background:var(--blue)}
+.pbtn{width:100%;padding:12px 6px;border:none;border-radius:var(--r);font-size:13px;font-weight:700;cursor:pointer;font-family:var(--font);transition:all .15s;display:flex;align-items:center;justify-content:center;gap:5px}
+.pbtn:active{transform:scale(.97)}
+.pbtn-in{background:var(--teal);color:#fff}.pbtn-in:hover{background:#0b7a6b}
+.pbtn-out{background:var(--blue);color:#fff}.pbtn-out:hover{background:var(--blue-d)}
+.pbtn-done{opacity:.4;pointer-events:none}
+
+/* Memo */
+.memo-wrap{background:#fff;border:1px solid var(--g200);border-radius:var(--r);box-shadow:var(--sh);padding:12px 14px;margin-bottom:12px}
+@media(prefers-color-scheme:dark){.memo-wrap{background:var(--g100);border-color:var(--g200)}}
+.memo-label{font-size:11px;font-weight:700;color:var(--g500);margin-bottom:6px}
+.memo-input{width:100%;border:none;font-size:13px;font-family:var(--font);color:var(--g700);background:transparent;resize:none;outline:none}
+@media(prefers-color-scheme:dark){.memo-input{color:var(--g800)}}
+
+/* Location */
+.loc-row{display:flex;align-items:center;gap:6px;margin-bottom:12px}
+.loc-label{font-size:12px;color:var(--g500);white-space:nowrap}
+.loc-sel{flex:1;padding:7px 10px;border:1px solid var(--g200);border-radius:var(--rs);font-size:13px;font-family:var(--font);background:#fff;color:var(--g700);outline:none}
+@media(prefers-color-scheme:dark){.loc-sel{background:var(--g100);color:var(--g900);border-color:var(--g200)}}
+
+/* History */
+.hist-card{background:#fff;border:1px solid var(--g200);border-radius:var(--rl);overflow:hidden;box-shadow:var(--sh)}
+@media(prefers-color-scheme:dark){.hist-card{background:var(--g100);border-color:var(--g200)}}
+.hist-head{padding:12px 16px;border-bottom:1px solid var(--g100);display:flex;align-items:center;justify-content:space-between}
+@media(prefers-color-scheme:dark){.hist-head{border-color:var(--g200)}}
+.hist-head h3{font-size:13px;font-weight:700}
+.month-nav{display:flex;align-items:center;gap:4px}
+.btn-month{padding:4px 9px;border:1px solid var(--g200);border-radius:var(--rs);background:#fff;cursor:pointer;font-size:12px;color:var(--g600);font-family:var(--font)}
+@media(prefers-color-scheme:dark){.btn-month{background:var(--g100);border-color:var(--g200);color:var(--g700)}}
+.btn-month:hover{background:var(--g100)}
+.month-lbl{font-size:12px;font-weight:600;min-width:72px;text-align:center}
+.hist-row{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--g100)}
+@media(prefers-color-scheme:dark){.hist-row{border-color:var(--g200)}}
+.hist-row:last-child{border-bottom:none}
+.h-date{font-size:11px;color:var(--g500);width:64px;flex-shrink:0}
+.h-times{display:flex;gap:14px;flex:1}
+.h-item .lbl{font-size:10px;color:var(--g400)}
+.h-item .val{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+.h-dur{margin-left:auto;font-size:12px;font-weight:600;color:var(--blue);font-variant-numeric:tabular-nums}
+.badge{display:inline-flex;padding:1px 7px;border-radius:20px;font-size:10px;font-weight:700}
+.bd-amber{background:var(--amber-l);color:var(--amber)}.bd-green{background:var(--green-l);color:var(--green)}
+.bd-red{background:var(--red-l);color:var(--red)}.bd-blue{background:var(--blue-l);color:var(--blue)}
+.bd-teal{background:var(--teal-l);color:var(--teal)}
+.empty{text-align:center;padding:28px;color:var(--g400);font-size:13px}
+
+/* Request form */
+.req-card{background:#fff;border:1px solid var(--g200);border-radius:var(--rl);box-shadow:var(--sh);padding:16px;margin-bottom:14px}
+@media(prefers-color-scheme:dark){.req-card{background:var(--g100);border-color:var(--g200)}}
+.req-card h3{font-size:13px;font-weight:700;margin-bottom:12px}
+.form-group{margin-bottom:10px}
+.form-label{display:block;font-size:11px;font-weight:700;color:var(--g600);margin-bottom:3px}
+.form-control{width:100%;padding:8px 10px;border:1px solid var(--g200);border-radius:var(--rs);font-size:13px;font-family:var(--font);color:var(--g800);background:#fff;outline:none}
+@media(prefers-color-scheme:dark){.form-control{background:var(--g50);border-color:var(--g200);color:var(--g900)}}
+.form-control:focus{border-color:var(--blue);box-shadow:0 0 0 2px rgba(26,86,219,.1)}
+.btn-full{width:100%;padding:10px;border:none;border-radius:var(--r);font-size:14px;font-weight:700;cursor:pointer;font-family:var(--font);background:var(--blue);color:#fff;transition:all .15s}
+.btn-full:hover{background:var(--blue-d)}
+
+.req-history-item{padding:10px;border:1px solid var(--g200);border-radius:var(--rs);margin-bottom:8px}
+@media(prefers-color-scheme:dark){.req-history-item{border-color:var(--g200)}}
+.req-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+.req-date-info{font-size:12px;font-weight:600}
+.req-detail{font-size:11px;color:var(--g500)}
+
+/* 打刻完了オーバーレイ */
+.punch-overlay{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:999;opacity:0;pointer-events:none;transition:opacity .2s}
+.punch-overlay.show{opacity:1;pointer-events:all}
+.ov-icon{font-size:80px;animation:popIn .3s cubic-bezier(.34,1.56,.64,1)}
+.ov-name{font-size:24px;font-weight:700;color:#fff;margin-top:12px}
+.ov-time{font-size:16px;color:rgba(255,255,255,.85);margin-top:4px}
+.ov-msg{font-size:13px;color:rgba(255,255,255,.7);margin-top:4px}
+@keyframes popIn{from{transform:scale(.3);opacity:0}to{transform:scale(1);opacity:1}}
+
+.toast-wrap{position:fixed;bottom:20px;right:20px;z-index:9999;display:flex;flex-direction:column;gap:6px}
+.toast{background:var(--g900);color:#fff;padding:10px 14px;border-radius:var(--r);font-size:13px;font-weight:600;display:flex;align-items:center;gap:6px;box-shadow:0 4px 12px rgba(0,0,0,.15);animation:tIn .2s ease}
+.toast.success{background:var(--green)}.toast.error{background:var(--red)}.toast.warning{background:var(--amber)}
+.toast.hide{animation:tOut .2s ease forwards}
+@keyframes tIn{from{transform:translateX(12px);opacity:0}to{transform:translateX(0);opacity:1}}
+@keyframes tOut{to{transform:translateX(12px);opacity:0}}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+
+<header class="hdr">
+  <a class="logo" href="index.html">
+    <div class="logo-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5.5l3.5 2"/></svg></div>
+    <span class="logo-name"><span>タイム</span>レコーダー</span>
+  </a>
+  <div class="hdr-right">
+    <span class="hdr-name" id="hdrName"></span>
+    <button class="btn-sm" onclick="logout()">ログアウト</button>
+  </div>
+</header>
+
+<div class="nav">
+  <button class="ntab active" id="nav-punch"   onclick="showView('punch')">打刻</button>
+  <button class="ntab"        id="nav-history"  onclick="showView('history')">打刻履歴</button>
+  <button class="ntab"        id="nav-request"  onclick="showView('request')">修正申請</button>
+</div>
+
+<div class="main">
+
+  <!-- 打刻 -->
+  <div id="view-punch">
+    <!-- 今月サマリー -->
+    <div class="summary-bar" id="summaryBar"></div>
+
+    <!-- 時計 -->
+    <div class="clock-card">
+      <div class="clock-date" id="clockDate"></div>
+      <div class="clock-disp" id="clockDisp">--:--</div>
+      <div class="clock-sec"  id="clockSec"></div>
+      <div id="shiftBadge"></div>
+    </div>
+
+    <!-- スタッフ情報 -->
+    <div class="staff-bar">
+      <div class="av" id="staffAv"></div>
+      <div><div class="sname" id="staffName"></div><div class="sdept" id="staffDept"></div></div>
+    </div>
+
+    <!-- 打刻場所 -->
+    <div class="loc-row">
+      <span class="loc-label">打刻場所：</span>
+      <select class="loc-sel" id="locSel"></select>
+    </div>
+
+    <!-- 打刻ボタン -->
+    <div class="punch-grid">
+      <div class="punch-card">
+        <div class="ptitle">出勤</div>
+        <div class="ptime" id="inDisp">--:--</div>
+        <div class="pstat"><span class="dot" id="inDot"></span><span id="inStat">未打刻</span></div>
+        <button class="pbtn pbtn-in" id="btnIn" onclick="doPunch()">⏰ 出勤打刻</button>
+      </div>
+      <div class="punch-card">
+        <div class="ptitle">退勤</div>
+        <div class="ptime" id="outDisp">--:--</div>
+        <div class="pstat"><span class="dot" id="outDot"></span><span id="outStat">未打刻</span></div>
+        <button class="pbtn pbtn-out pbtn-done" id="btnOut" onclick="doPunch()">🔚 退勤打刻</button>
+      </div>
+    </div>
+
+    <!-- メモ -->
+    <div class="memo-wrap">
+      <div class="memo-label">退勤メモ（任意）</div>
+      <textarea class="memo-input" id="memoInput" rows="2" placeholder="早退理由・残業理由など"></textarea>
+    </div>
+  </div>
+
+  <!-- 履歴 -->
+  <div id="view-history" class="hidden">
+    <div class="hist-card">
+      <div class="hist-head">
+        <h3>打刻履歴</h3>
+        <div class="month-nav">
+          <button class="btn-month" onclick="changeMonth(-1)">◀</button>
+          <div class="month-lbl" id="monthLbl"></div>
+          <button class="btn-month" onclick="changeMonth(1)">▶</button>
+        </div>
+      </div>
+      <div id="histList"></div>
+    </div>
+  </div>
+
+  <!-- 修正申請 -->
+  <div id="view-request" class="hidden">
+    <div class="req-card">
+      <h3>打刻修正を申請する</h3>
+      <div class="form-group"><label class="form-label">対象日</label><input class="form-control" id="reqDate" type="date"></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <div class="form-group"><label class="form-label">修正後の出勤時刻</label><input class="form-control" id="reqIn" type="time"></div>
+        <div class="form-group"><label class="form-label">修正後の退勤時刻</label><input class="form-control" id="reqOut" type="time"></div>
+      </div>
+      <div class="form-group"><label class="form-label">理由（必須）</label><input class="form-control" id="reqReason" placeholder="例: ICカード忘れ・システムエラー"></div>
+      <button class="btn-full" onclick="submitRequest()">申請する</button>
+    </div>
+    <div class="hist-card">
+      <div class="hist-head"><h3>申請履歴</h3></div>
+      <div id="reqList"></div>
+    </div>
+  </div>
+
+</div>
+
+<!-- 打刻完了オーバーレイ -->
+<div class="punch-overlay" id="punchOverlay">
+  <div class="ov-icon" id="ovIcon">✅</div>
+  <div class="ov-name" id="ovName"></div>
+  <div class="ov-time" id="ovTime"></div>
+  <div class="ov-msg"  id="ovMsg"></div>
+</div>
+
+<div class="toast-wrap" id="toastWrap"></div>
+
+<script>
+const pad=n=>String(n).padStart(2,'0');
+const dateStr=(d=new Date())=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const fmtDate=str=>{const d=new Date(str+'T00:00:00');return`${d.getMonth()+1}/${d.getDate()}(${'日月火水木金土'[d.getDay()]})`;};
+const diffMin=(t1,t2)=>{if(!t1||!t2)return 0;const[h1,m1]=t1.split(':').map(Number);const[h2,m2]=t2.split(':').map(Number);return(h2*60+m2)-(h1*60+m1);};
+const minToHM=m=>{const h=Math.floor(Math.abs(m)/60);const mn=Math.abs(m)%60;return`${h}h${pad(mn)}m`;};
+const nowTime=()=>{const n=new Date();return`${pad(n.getHours())}:${pad(n.getMinutes())}`;};
+const uid=()=>Math.random().toString(36).slice(2)+Date.now().toString(36);
+const DAYS='日月火水木金土';
+const LS={get:k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set:(k,v)=>localStorage.setItem(k,JSON.stringify(v))};
+const FLAG={late:'遅刻',paid:'有給休暇',special:'特別休暇',absent:'欠勤',holiday:'休日労働'};
+const FCLASS={late:'bd-amber',paid:'bd-green',special:'bd-teal',absent:'bd-red',holiday:'bd-blue'};
+
+const sess=LS.get('tr_session');
+if(!sess||sess.role!=='staff'||Date.now()-sess.ts>8*60*60*1000){window.location.href='index.html';}
+
+let viewMonth=new Date();
+
+function calcBreakMin(inT,outT,s){
+  if(!inT||!outT)return 0;
+  const type=s.breakType||'time';const raw=diffMin(inT,outT);let bMin=0;
+  if(type==='manual')return 0;
+  if(type==='time'||type==='both'){
+    const[ih,im]=inT.split(':').map(Number);const[oh,om]=outT.split(':').map(Number);
+    const inA=ih*60+im,outA=oh*60+om;
+    (s.breakTimes||[{start:'12:00',end:'13:00'}]).forEach(b=>{
+      if(!b.start||!b.end)return;
+      const[bsh,bsm]=b.start.split(':').map(Number);const[beh,bem]=b.end.split(':').map(Number);
+      bMin+=Math.max(0,Math.min(outA,beh*60+bem)-Math.max(inA,bsh*60+bsm));
+    });
+  }
+  if(type==='duration'||type==='both'){
+    const durs=(s.breakDurations||[]).filter(d=>raw>d.hours*60).map(d=>d.mins);
+    const db=durs.length?Math.max(...durs):0;
+    bMin=type==='both'?Math.max(bMin,db):db;
+  }
+  return bMin;
+}
+
+function init(){
+  document.getElementById('hdrName').textContent=sess.name;
+  const staff=(LS.get('tr_staff')||[]).find(s=>s.id===sess.id);
+  document.getElementById('staffName').textContent=staff?.name||sess.name;
+  document.getElementById('staffDept').textContent=staff?.dept||sess.dept||'';
+  const av=document.getElementById('staffAv');
+  av.textContent=(staff?.name||sess.name).slice(0,1);
+  av.classList.add(`av-${staff?.avatarColor||'blue'}`);
+
+  // 場所
+  const locs=LS.get('tr_locations')||['本社'];
+  document.getElementById('locSel').innerHTML=locs.map(l=>`<option>${l}</option>`).join('');
+
+  // 今日の打刻
+  loadToday();
+  startClock();
+  renderSummary();
+  renderShiftBadge();
+  document.getElementById('reqDate').value=dateStr();
+}
+
+function startClock(){
+  function tick(){
+    const n=new Date();
+    document.getElementById('clockDate').textContent=`${n.getFullYear()}年${n.getMonth()+1}月${n.getDate()}日（${DAYS[n.getDay()]}）`;
+    document.getElementById('clockDisp').textContent=`${pad(n.getHours())}:${pad(n.getMinutes())}`;
+    document.getElementById('clockSec').textContent=`${pad(n.getSeconds())} 秒`;
+  }
+  tick();setInterval(tick,1000);
+}
+
+function renderSummary(){
+  const now=new Date();
+  const ym=`${now.getFullYear()}-${pad(now.getMonth()+1)}`;
+  const settings=LS.get('tr_settings')||{};
+  const recs=(LS.get('tr_records')||[]).filter(r=>r.staffId===sess.id&&r.date.startsWith(ym)&&r.in&&r.out);
+  const staff=(LS.get('tr_staff')||[]).find(s=>s.id===sess.id)||{};
+  const settings2=LS.get('tr_settings')||{workStart:'09:00',workEnd:'18:00'};
+  const stdMin=diffMin(settings2.workStart,settings2.workEnd)-calcBreakMin(settings2.workStart,settings2.workEnd,settings2);
+  let days=0,totalMin=0,otMin=0,lateCount=0;
+  recs.forEach(r=>{days++;const b=calcBreakMin(r.in,r.out,settings);const m=Math.max(0,diffMin(r.in,r.out)-b);totalMin+=m;if(m>stdMin)otMin+=m-stdMin;if(r.flag==='late')lateCount++;});
+  const paid=staff.paidLeaveTotal||0;const paidUsed=staff.paidLeaveUsed||0;
+  const bar=document.getElementById('summaryBar');
+  const chips=[
+    {label:`${now.getMonth()+1}月 ${days}日出勤`,cls:'chip-blue'},
+    {label:`${Math.floor(totalMin/60)}h${pad(totalMin%60)}m`,cls:'chip-green'},
+    {label:otMin>0?`残業${Math.floor(otMin/60)}h${pad(otMin%60)}m`:'残業なし',cls:otMin>300?'chip-red':'chip-amber'},
+    {label:`有給残${paid-paidUsed}日`,cls:'chip-purple'},
+  ];
+  if(lateCount>0)chips.push({label:`遅刻${lateCount}回`,cls:'chip-red'});
+  bar.innerHTML=chips.map(c=>`<div class="chip ${c.cls}">${c.label}</div>`).join('');
+}
+
+function renderShiftBadge(){
+  const today=dateStr();
+  const shifts=LS.get('tr_shifts')||[];
+  const shift=shifts.find(s=>s.staffId===sess.id&&s.date===today);
+  const el=document.getElementById('shiftBadge');
+  if(shift){el.innerHTML=`<div class="shift-badge">📅 本日のシフト: ${shift.start}〜${shift.end}</div>`;}
+  else el.innerHTML='';
+}
+
+function loadToday(){
+  const rec=(LS.get('tr_records')||[]).find(r=>r.staffId===sess.id&&r.date===dateStr());
+  if(rec?.in)setInDone(rec.in);
+  if(rec?.out)setOutDone(rec.out);
+}
+
+function setInDone(t){
+  document.getElementById('inDisp').textContent=t;document.getElementById('inDisp').className='ptime in';
+  document.getElementById('inDot').className='dot g';document.getElementById('inStat').textContent='出勤済み';
+  document.getElementById('btnIn').className='pbtn pbtn-in pbtn-done';document.getElementById('btnIn').textContent='✓ 出勤済み';
+  document.getElementById('btnOut').className='pbtn pbtn-out';
+}
+function setOutDone(t){
+  document.getElementById('outDisp').textContent=t;document.getElementById('outDisp').className='ptime out';
+  document.getElementById('outDot').className='dot b';document.getElementById('outStat').textContent='退勤済み';
+  document.getElementById('btnOut').className='pbtn pbtn-out pbtn-done';document.getElementById('btnOut').textContent='✓ 退勤済み';
+}
+
+function doPunch(){
+  const today=dateStr();const loc=document.getElementById('locSel').value;
+  const memo=document.getElementById('memoInput').value.trim();
+  const list=LS.get('tr_records')||[];
+  const idx=list.findIndex(r=>r.staffId===sess.id&&r.date===today);
+  const now=nowTime();const settings=LS.get('tr_settings')||{workStart:'09:00'};
+  let action='';
+
+  if(idx<0){
+    const flag=now>settings.workStart?'late':'';
+    list.push({id:uid(),staffId:sess.id,staffName:sess.name,date:today,in:now,out:'',location:loc,memo,flag,editedBy:''});
+    action='in';setInDone(now);
+  } else if(!list[idx].out){
+    list[idx].out=now;if(memo)list[idx].memo=memo;
+    action='out';setOutDone(now);
+  } else {showToast('本日の打刻はすでに完了しています','warning');return;}
+  LS.set('tr_records',list);
+
+  // アニメーション
+  const ov=document.getElementById('punchOverlay');
+  document.getElementById('ovIcon').textContent=action==='in'?'✅':'🏁';
+  document.getElementById('ovName').textContent=sess.name;
+  document.getElementById('ovTime').textContent=now;
+  document.getElementById('ovMsg').textContent=action==='in'?'おはようございます！':'お疲れ様でした！';
+  ov.style.background=action==='in'?'rgba(13,148,136,.93)':'rgba(26,86,219,.93)';
+  ov.classList.add('show');
+  if(navigator.vibrate)navigator.vibrate([80,40,80]);
+  setTimeout(()=>ov.classList.remove('show'),2000);
+  renderSummary();
+}
+
+// ビュー切替
+function showView(v){
+  ['punch','history','request'].forEach(n=>{
+    document.getElementById('view-'+n).classList.toggle('hidden',n!==v);
+    document.getElementById('nav-'+n).classList.toggle('active',n===v);
+  });
+  if(v==='history')renderHistory();
+  if(v==='request')renderReqList();
+}
+
+// 月変更
+function changeMonth(d){viewMonth.setMonth(viewMonth.getMonth()+d);renderHistory();}
+
+// 履歴
+function renderHistory(){
+  const ym=`${viewMonth.getFullYear()}-${pad(viewMonth.getMonth()+1)}`;
+  document.getElementById('monthLbl').textContent=`${viewMonth.getFullYear()}年${viewMonth.getMonth()+1}月`;
+  const settings=LS.get('tr_settings')||{};
+  const recs=(LS.get('tr_records')||[]).filter(r=>r.staffId===sess.id&&r.date.startsWith(ym)).sort((a,b)=>b.date.localeCompare(a.date));
+  const el=document.getElementById('histList');
+  if(!recs.length){el.innerHTML='<div class="empty">この月の打刻記録はありません</div>';return;}
+  el.innerHTML=recs.map(r=>{
+    const b=calcBreakMin(r.in,r.out,settings);
+    const dur=(r.in&&r.out)?minToHM(Math.max(0,diffMin(r.in,r.out)-b)):'─';
+    const badge=r.flag?`<span class="badge ${FCLASS[r.flag]||''}">${FLAG[r.flag]||r.flag}</span>`:'';
+    return`<div class="hist-row">
+      <div class="h-date">${fmtDate(r.date)}</div>
+      <div class="h-times">
+        <div class="h-item"><div class="lbl">出勤</div><div class="val">${r.in||'─'}</div></div>
+        <div class="h-item"><div class="lbl">退勤</div><div class="val">${r.out||'─'}</div></div>
+      </div>
+      ${badge}<div class="h-dur">${dur}</div>
+    </div>`;
+  }).join('');
+}
+
+// 修正申請
+function submitRequest(){
+  const date=document.getElementById('reqDate').value;
+  const inT=document.getElementById('reqIn').value;
+  const outT=document.getElementById('reqOut').value;
+  const reason=document.getElementById('reqReason').value.trim();
+  if(!date||!reason){showToast('対象日と理由は必須です','error');return;}
+  const reqs=LS.get('tr_requests')||[];
+  reqs.push({id:uid(),staffId:sess.id,staffName:sess.name,date,in:inT,out:outT,reason,status:'pending',createdAt:dateStr(),adminComment:''});
+  LS.set('tr_requests',reqs);
+  document.getElementById('reqIn').value='';document.getElementById('reqOut').value='';document.getElementById('reqReason').value='';
+  showToast('申請を送信しました','success');renderReqList();
+}
+
+function renderReqList(){
+  const reqs=(LS.get('tr_requests')||[]).filter(r=>r.staffId===sess.id).sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
+  const el=document.getElementById('reqList');
+  if(!reqs.length){el.innerHTML='<div class="empty">申請履歴はありません</div>';return;}
+  const stMap={pending:'<span class="badge bd-amber">審査中</span>',approved:'<span class="badge bd-green">承認</span>',rejected:'<span class="badge bd-red">却下</span>'};
+  el.innerHTML=reqs.map(r=>`
+    <div class="hist-row">
+      <div style="flex:1">
+        <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px">
+          <span style="font-size:12px;font-weight:600">${fmtDate(r.date)}</span>
+          ${stMap[r.status]||''}
+        </div>
+        <div style="font-size:11px;color:var(--g500)">${r.in||'─'}〜${r.out||'─'} ／ ${r.reason}</div>
+        ${r.adminComment?`<div style="font-size:11px;color:var(--blue);margin-top:2px">管理者より: ${r.adminComment}</div>`:''}
+      </div>
+    </div>`).join('');
+}
+
+function logout(){localStorage.removeItem('tr_session');window.location.href='index.html';}
+
+function showToast(msg,type='default'){
+  const w=document.getElementById('toastWrap');const el=document.createElement('div');
+  el.className=`toast ${type}`;el.textContent=msg;w.appendChild(el);
+  setTimeout(()=>{el.classList.add('hide');setTimeout(()=>el.remove(),250);},3000);
+}
+
+init();
+</script>
+</body>
+</html>

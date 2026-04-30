@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>タイムレコーダー</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --blue:#1A56DB;--blue-d:#1240A8;--blue-l:#EBF0FF;
+  --green:#16A34A;--green-l:#DCFCE7;
+  --red:#DC2626;--red-l:#FEE2E2;
+  --teal:#0D9488;--teal-l:#CCFBF1;
+  --amber:#D97706;--amber-l:#FEF3C7;
+  --g50:#F8FAFC;--g100:#F1F5F9;--g200:#E2E8F0;--g300:#CBD5E1;
+  --g400:#94A3B8;--g500:#64748B;--g600:#475569;--g700:#334155;
+  --g800:#1E293B;--g900:#0F172A;
+  --font:'Helvetica Neue',Arial,'Hiragino Kaku Gothic ProN',sans-serif;
+  --r:10px;--rl:16px;--rs:6px;
+  --sh:0 1px 3px rgba(0,0,0,.08),0 1px 2px rgba(0,0,0,.06);
+  --shm:0 4px 16px rgba(0,0,0,.10);
+}
+@media(prefers-color-scheme:dark){:root{
+  --g50:#0F172A;--g100:#1E293B;--g200:#334155;--g300:#475569;
+  --g400:#64748B;--g500:#94A3B8;--g600:#CBD5E1;--g700:#E2E8F0;
+  --g800:#F1F5F9;--g900:#F8FAFC;
+  --blue-l:#1e3a6e;--green-l:#14532d;--red-l:#7f1d1d;--teal-l:#134e4a;--amber-l:#713f12;
+}}
+body{font-family:var(--font);background:linear-gradient(135deg,#EBF0FF 0%,#F8FAFC 60%);min-height:100vh;display:flex;align-items:center;justify-content:center;color:var(--g800)}
+@media(prefers-color-scheme:dark){body{background:linear-gradient(135deg,#1e3a6e 0%,#0F172A 60%)}}
+
+.wrap{width:100%;max-width:420px;padding:20px}
+.logo-area{text-align:center;margin-bottom:28px}
+.logo-icon{width:56px;height:56px;background:var(--blue);border-radius:16px;display:flex;align-items:center;justify-content:center;margin:0 auto 12px;box-shadow:0 4px 14px rgba(26,86,219,.35)}
+.logo-icon svg{width:30px;height:30px;fill:none;stroke:white;stroke-width:2;stroke-linecap:round}
+h1{font-size:22px;font-weight:700;color:var(--g900)}
+h1 span{color:var(--blue)}
+.logo-area p{font-size:13px;color:var(--g500);margin-top:3px}
+
+.mode-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:20px}
+.mode-tab{padding:10px 6px;border:1.5px solid var(--g200);border-radius:var(--r);background:#fff;cursor:pointer;text-align:center;transition:all .15s;font-family:var(--font)}
+@media(prefers-color-scheme:dark){.mode-tab{background:var(--g100);border-color:var(--g200)}}
+.mode-tab:hover{border-color:var(--blue)}
+.mode-tab.active{border-color:var(--blue);background:var(--blue-l)}
+.mode-icon{font-size:20px;display:block;margin-bottom:3px}
+.mode-label{font-size:11px;font-weight:600;color:var(--g600);display:block}
+.mode-tab.active .mode-label{color:var(--blue)}
+
+.card{background:#fff;border-radius:var(--rl);border:1px solid var(--g200);box-shadow:var(--shm);padding:28px}
+@media(prefers-color-scheme:dark){.card{background:var(--g100);border-color:var(--g200)}}
+.form-group{margin-bottom:14px}
+.form-label{display:block;font-size:12px;font-weight:600;color:var(--g600);margin-bottom:4px}
+.form-control{width:100%;padding:10px 12px;border:1px solid var(--g200);border-radius:var(--r);font-size:14px;font-family:var(--font);color:var(--g800);background:#fff;outline:none;transition:border-color .15s,box-shadow .15s}
+@media(prefers-color-scheme:dark){.form-control{background:var(--g50);border-color:var(--g200);color:var(--g900)}}
+.form-control:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(26,86,219,.12)}
+.hint{font-size:11px;color:var(--g400);margin-top:3px;font-family:monospace}
+.btn{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;padding:12px;border-radius:var(--r);font-size:15px;font-weight:700;font-family:var(--font);border:none;cursor:pointer;transition:all .15s;margin-top:6px}
+.btn:active{transform:scale(.98)}
+.btn-primary{background:var(--blue);color:#fff}
+.btn-primary:hover{background:var(--blue-d)}
+.err{background:var(--red-l);color:var(--red);padding:10px 14px;border-radius:var(--rs);font-size:13px;margin-bottom:14px;display:none}
+.err.show{display:block}
+.demo{text-align:center;margin-top:16px}
+.demo p{font-size:11px;color:var(--g400);line-height:1.9;font-family:monospace}
+.demo strong{color:var(--g600)}
+
+/* キオスクモード */
+#kioskView{display:none}
+.kiosk-wrap{max-width:500px;margin:0 auto;padding:16px}
+.kiosk-clock{text-align:center;padding:24px 16px 16px;background:#fff;border-radius:var(--rl);border:1px solid var(--g200);margin-bottom:16px;box-shadow:var(--sh)}
+@media(prefers-color-scheme:dark){.kiosk-clock{background:var(--g100);border-color:var(--g200)}}
+.kiosk-time{font-size:54px;font-weight:700;color:var(--g900);letter-spacing:-2px;font-variant-numeric:tabular-nums;line-height:1}
+.kiosk-date{font-size:13px;color:var(--g500);margin-bottom:6px}
+.kiosk-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:16px}
+.kiosk-card{background:#fff;border:1px solid var(--g200);border-radius:var(--rl);padding:14px;box-shadow:var(--sh)}
+@media(prefers-color-scheme:dark){.kiosk-card{background:var(--g100);border-color:var(--g200)}}
+.kiosk-card-label{font-size:11px;font-weight:700;color:var(--g400);letter-spacing:.06em;text-transform:uppercase;margin-bottom:8px}
+.kiosk-time-val{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--g300)}
+.kiosk-time-val.done{color:var(--teal)}
+.kiosk-time-val.done-out{color:var(--blue)}
+.kiosk-status{font-size:12px;color:var(--g400);margin-top:4px;display:flex;align-items:center;gap:4px}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--g300)}
+.dot.on{background:var(--green)}.dot.off{background:var(--blue)}
+.kiosk-btn{width:100%;padding:16px;border:none;border-radius:var(--r);font-size:15px;font-weight:700;cursor:pointer;font-family:var(--font);display:flex;align-items:center;justify-content:center;gap:8px;margin-top:8px;transition:all .15s}
+.kiosk-btn:active{transform:scale(.97)}
+.kiosk-btn-in{background:var(--teal);color:#fff}
+.kiosk-btn-in:hover{background:#0b7a6b}
+.kiosk-btn-out{background:var(--blue);color:#fff}
+.kiosk-btn-out:hover{background:var(--blue-d)}
+.kiosk-btn-done{opacity:.4;pointer-events:none}
+.kiosk-select-wrap{display:flex;gap:8px;margin-bottom:14px}
+.kiosk-select-wrap select{flex:1;padding:9px 10px;border:1px solid var(--g200);border-radius:var(--r);font-size:13px;font-family:var(--font);background:#fff;color:var(--g700);outline:none}
+@media(prefers-color-scheme:dark){.kiosk-select-wrap select{background:var(--g100);color:var(--g900);border-color:var(--g200)}}
+.kiosk-memo{width:100%;margin-top:8px;padding:8px 10px;border:1px solid var(--g200);border-radius:var(--rs);font-size:12px;font-family:var(--font);color:var(--g600);background:#fff;resize:none;outline:none}
+@media(prefers-color-scheme:dark){.kiosk-memo{background:var(--g100);color:var(--g900);border-color:var(--g200)}}
+
+/* 打刻完了オーバーレイ */
+.punch-overlay{position:fixed;inset:0;background:rgba(13,148,136,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:999;opacity:0;pointer-events:none;transition:opacity .2s}
+.punch-overlay.show{opacity:1;pointer-events:all}
+.punch-overlay-icon{font-size:72px;margin-bottom:16px;animation:popIn .3s cubic-bezier(.34,1.56,.64,1)}
+.punch-overlay-name{font-size:28px;font-weight:700;color:#fff;margin-bottom:6px}
+.punch-overlay-time{font-size:18px;color:rgba(255,255,255,.85)}
+.punch-overlay-msg{font-size:14px;color:rgba(255,255,255,.7);margin-top:6px}
+@keyframes popIn{from{transform:scale(.4);opacity:0}to{transform:scale(1);opacity:1}}
+
+.toast-wrap{position:fixed;bottom:20px;right:20px;z-index:9999;display:flex;flex-direction:column;gap:6px}
+.toast{background:var(--g900);color:#fff;padding:10px 16px;border-radius:var(--r);font-size:13px;font-weight:600;display:flex;align-items:center;gap:8px;box-shadow:var(--shm);animation:tIn .2s ease;max-width:280px}
+.toast.success{background:var(--green)}.toast.error{background:var(--red)}.toast.warning{background:var(--amber)}
+.toast.hide{animation:tOut .2s ease forwards}
+@keyframes tIn{from{transform:translateX(12px);opacity:0}to{transform:translateX(0);opacity:1}}
+@keyframes tOut{to{transform:translateX(12px);opacity:0}}
+</style>
+</head>
+<body>
+
+<!-- ログインビュー -->
+<div id="loginView">
+<div class="wrap">
+  <div class="logo-area">
+    <div class="logo-icon">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5.5l3.5 2"/></svg>
+    </div>
+    <h1><span>タイム</span>レコーダー</h1>
+    <p>勤怠管理システム</p>
+  </div>
+
+  <div class="mode-tabs">
+    <div class="mode-tab active" id="tab-admin" onclick="selectMode('admin')">
+      <span class="mode-icon">🏢</span><span class="mode-label">管理者</span>
+    </div>
+    <div class="mode-tab" id="tab-staff" onclick="selectMode('staff')">
+      <span class="mode-icon">👤</span><span class="mode-label">スタッフ</span>
+    </div>
+    <div class="mode-tab" id="tab-kiosk" onclick="selectMode('kiosk')">
+      <span class="mode-icon">🖥️</span><span class="mode-label">共有打刻</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="err" id="err"></div>
+    <div class="form-group">
+      <label class="form-label" id="idLabel">管理者ID</label>
+      <input class="form-control" type="text" id="loginId" placeholder="admin" autocomplete="username">
+      <div class="hint" id="idHint">例: admin</div>
+    </div>
+    <div class="form-group" id="passGroup">
+      <label class="form-label">パスワード</label>
+      <input class="form-control" type="password" id="loginPass" placeholder="パスワードを入力" autocomplete="current-password">
+      <div class="hint" id="passHint">例: admin123</div>
+    </div>
+    <button class="btn btn-primary" onclick="doLogin()">ログイン</button>
+  </div>
+
+  <div class="demo">
+    <p>管理者: <strong>admin / admin123</strong></p>
+    <p>スタッフ: <strong>S001 / staff001</strong></p>
+    <p>共有打刻: パスワード不要</p>
+  </div>
+</div>
+</div>
+
+<!-- キオスク（共有打刻）ビュー -->
+<div id="kioskView">
+<div class="kiosk-wrap">
+  <div class="kiosk-clock">
+    <div class="kiosk-date" id="kDate"></div>
+    <div class="kiosk-time" id="kTime">--:--</div>
+  </div>
+  <div class="kiosk-select-wrap">
+    <select id="kLoc"></select>
+    <select id="kStaff"></select>
+  </div>
+  <div class="kiosk-grid">
+    <div class="kiosk-card">
+      <div class="kiosk-card-label">出勤</div>
+      <div class="kiosk-time-val" id="kIn">--:--</div>
+      <div class="kiosk-status"><span class="dot" id="kInDot"></span><span id="kInStat">未打刻</span></div>
+      <button class="kiosk-btn kiosk-btn-in" id="kBtnIn" onclick="kioskPunch()">⏰ 出勤打刻</button>
+    </div>
+    <div class="kiosk-card">
+      <div class="kiosk-card-label">退勤</div>
+      <div class="kiosk-time-val" id="kOut">--:--</div>
+      <div class="kiosk-status"><span class="dot" id="kOutDot"></span><span id="kOutStat">未打刻</span></div>
+      <button class="kiosk-btn kiosk-btn-out kiosk-btn-done" id="kBtnOut" onclick="kioskPunch()">🔚 退勤打刻</button>
+    </div>
+  </div>
+  <textarea class="kiosk-memo" id="kMemo" rows="2" placeholder="メモ（任意）: 早退理由・残業理由など"></textarea>
+  <div style="text-align:center;margin-top:12px">
+    <button onclick="backToLogin()" style="background:none;border:none;color:var(--g400);font-size:12px;cursor:pointer;font-family:var(--font)">← ログイン画面に戻る</button>
+  </div>
+</div>
+</div>
+
+<!-- 打刻完了オーバーレイ -->
+<div class="punch-overlay" id="punchOverlay">
+  <div class="punch-overlay-icon" id="ovIcon">✅</div>
+  <div class="punch-overlay-name" id="ovName"></div>
+  <div class="punch-overlay-time" id="ovTime"></div>
+  <div class="punch-overlay-msg" id="ovMsg"></div>
+</div>
+
+<div class="toast-wrap" id="toastWrap"></div>
+
+<script>
+const pad=n=>String(n).padStart(2,'0');
+const dateStr=(d=new Date())=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const uid=()=>Math.random().toString(36).slice(2)+Date.now().toString(36);
+const nowTime=()=>{const n=new Date();return`${pad(n.getHours())}:${pad(n.getMinutes())}`;};
+const DAYS='日月火水木金土';
+const LS={get:k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set:(k,v)=>localStorage.setItem(k,JSON.stringify(v))};
+
+const DEFAULTS={
+  settings:{companyName:'株式会社サンプル',branchName:'東京本社',closingDay:31,workStart:'09:00',workEnd:'18:00',breakType:'time',breakTimes:[{start:'12:00',end:'13:00'}],breakDurations:[{hours:6,mins:45},{hours:8,mins:60}]},
+  depts:['システム開発部','営業部','総務部','管理部'],
+  locations:['東京本社','大阪支社','名古屋支店'],
+  users:[{id:'admin',name:'管理者',role:'admin',password:'admin123',active:true}],
+  staff:[
+    {id:'S001',name:'山田 太郎',yomi:'やまだ たろう',dept:'システム開発部',punchMethod:'manual',loginEnabled:true,historyEnabled:true,password:'staff001',active:true,avatarColor:'blue',paidLeaveTotal:10,paidLeaveUsed:2},
+    {id:'S002',name:'佐藤 花子',yomi:'さとう はなこ',dept:'営業部',punchMethod:'manual',loginEnabled:true,historyEnabled:true,password:'staff002',active:true,avatarColor:'teal',paidLeaveTotal:10,paidLeaveUsed:1},
+    {id:'S003',name:'鈴木 次郎',yomi:'すずき じろう',dept:'総務部',punchMethod:'manual',loginEnabled:true,historyEnabled:false,password:'staff003',active:true,avatarColor:'amber',paidLeaveTotal:10,paidLeaveUsed:0},
+    {id:'S004',name:'田中 美咲',yomi:'たなか みさき',dept:'管理部',punchMethod:'manual',loginEnabled:false,historyEnabled:false,password:'',active:true,avatarColor:'red',paidLeaveTotal:10,paidLeaveUsed:3},
+  ],
+  shifts:[],
+  requests:[],
+};
+
+function initData(){
+  Object.keys(DEFAULTS).forEach(k=>{if(!localStorage.getItem('tr_'+k))LS.set('tr_'+k,DEFAULTS[k]);});
+  if(!LS.get('tr_records'))LS.set('tr_records',makeSampleRecords());
+}
+
+function makeSampleRecords(){
+  const list=[];const names={S001:'山田 太郎',S002:'佐藤 花子',S003:'鈴木 次郎',S004:'田中 美咲'};
+  const now=new Date();
+  for(let d=22;d>=1;d--){
+    const date=new Date(now.getFullYear(),now.getMonth(),d);
+    if(date.getDay()===0||date.getDay()===6)continue;
+    ['S001','S002','S003','S004'].forEach(sid=>{
+      const inH=8+Math.floor(Math.random()*2),inM=Math.floor(Math.random()*30);
+      const outH=17+Math.floor(Math.random()*3),outM=Math.floor(Math.random()*60);
+      const late=inH>9||(inH===9&&inM>5);
+      const ds=dateStr(date);
+      list.push({id:uid(),staffId:sid,staffName:names[sid],date:ds,in:`${pad(inH)}:${pad(inM)}`,out:`${pad(outH)}:${pad(outM)}`,location:'東京本社',memo:'',flag:late?'late':'',editedBy:''});
+    });
+  }
+  return list;
+}
+
+initData();
+
+/* ---- モード切替 ---- */
+let currentMode='admin';
+function selectMode(m){
+  currentMode=m;
+  ['admin','staff','kiosk'].forEach(t=>document.getElementById('tab-'+t).classList.toggle('active',t===m));
+  const isAdmin=m==='admin',isKiosk=m==='kiosk';
+  document.getElementById('idLabel').textContent=isAdmin?'管理者ID':'社員番号';
+  document.getElementById('loginId').placeholder=isAdmin?'admin':'S001';
+  document.getElementById('idHint').textContent=isAdmin?'例: admin':'例: S001';
+  document.getElementById('passHint').textContent=isAdmin?'例: admin123':'例: staff001';
+  document.getElementById('passGroup').style.display=isKiosk?'none':'';
+  document.getElementById('err').classList.remove('show');
+  if(isKiosk){document.getElementById('loginId').style.display='none';document.getElementById('idLabel').style.display='none';}
+  else{document.getElementById('loginId').style.display='';document.getElementById('idLabel').style.display='';}
+}
+
+/* ---- ログイン ---- */
+function doLogin(){
+  if(currentMode==='kiosk'){startKiosk();return;}
+  const id=document.getElementById('loginId').value.trim();
+  const pass=document.getElementById('loginPass').value;
+  const err=document.getElementById('err');
+  if(!id||!pass){err.textContent='IDとパスワードを入力してください';err.classList.add('show');return;}
+  if(currentMode==='admin'){
+    const users=LS.get('tr_users')||[];
+    const u=users.find(u=>u.id===id&&u.password===pass&&u.role==='admin'&&u.active);
+    if(!u){err.textContent='IDまたはパスワードが違います';err.classList.add('show');return;}
+    LS.set('tr_session',{role:'admin',id:u.id,name:u.name,ts:Date.now()});
+    window.location.href='admin.html';
+  } else {
+    const staff=LS.get('tr_staff')||[];
+    const s=staff.find(s=>s.id===id&&s.password===pass&&s.loginEnabled&&s.active);
+    if(!s){err.textContent='IDまたはパスワードが違います';err.classList.add('show');return;}
+    LS.set('tr_session',{role:'staff',id:s.id,name:s.name,dept:s.dept,ts:Date.now()});
+    window.location.href='staff.html';
+  }
+}
+document.addEventListener('keydown',e=>{if(e.key==='Enter')doLogin();});
+
+/* ---- キオスクモード ---- */
+function startKiosk(){
+  document.getElementById('loginView').style.display='none';
+  document.getElementById('kioskView').style.display='block';
+  initKiosk();
+}
+function backToLogin(){
+  document.getElementById('kioskView').style.display='none';
+  document.getElementById('loginView').style.display='block';
+}
+
+let kioskStaffId='';
+function initKiosk(){
+  const locs=LS.get('tr_locations')||['本社'];
+  document.getElementById('kLoc').innerHTML=locs.map(l=>`<option>${l}</option>`).join('');
+  const staff=(LS.get('tr_staff')||[]).filter(s=>s.active);
+  document.getElementById('kStaff').innerHTML=staff.map(s=>`<option value="${s.id}">${s.name}</option>`).join('');
+  kioskStaffId=staff[0]?.id||'';
+  document.getElementById('kStaff').addEventListener('change',e=>{kioskStaffId=e.target.value;loadKioskToday();});
+  loadKioskToday();
+  startKioskClock();
+}
+
+function startKioskClock(){
+  function tick(){
+    const n=new Date();
+    document.getElementById('kTime').textContent=`${pad(n.getHours())}:${pad(n.getMinutes())}`;
+    document.getElementById('kDate').textContent=`${n.getFullYear()}年${n.getMonth()+1}月${n.getDate()}日（${DAYS[n.getDay()]}）`;
+  }
+  tick();setInterval(tick,1000);
+}
+
+function loadKioskToday(){
+  const sid=document.getElementById('kStaff').value||kioskStaffId;
+  const today=dateStr();
+  const rec=(LS.get('tr_records')||[]).find(r=>r.staffId===sid&&r.date===today);
+  if(rec?.in){
+    document.getElementById('kIn').textContent=rec.in;document.getElementById('kIn').className='kiosk-time-val done';
+    document.getElementById('kInDot').className='dot on';document.getElementById('kInStat').textContent='出勤済み';
+    document.getElementById('kBtnIn').className='kiosk-btn kiosk-btn-in kiosk-btn-done';document.getElementById('kBtnIn').textContent='✓ 出勤済み';
+    document.getElementById('kBtnOut').className='kiosk-btn kiosk-btn-out';
+  } else {
+    document.getElementById('kIn').textContent='--:--';document.getElementById('kIn').className='kiosk-time-val';
+    document.getElementById('kInDot').className='dot';document.getElementById('kInStat').textContent='未打刻';
+    document.getElementById('kBtnIn').className='kiosk-btn kiosk-btn-in';document.getElementById('kBtnIn').textContent='⏰ 出勤打刻';
+    document.getElementById('kBtnOut').className='kiosk-btn kiosk-btn-out kiosk-btn-done';
+  }
+  if(rec?.out){
+    document.getElementById('kOut').textContent=rec.out;document.getElementById('kOut').className='kiosk-time-val done-out';
+    document.getElementById('kOutDot').className='dot off';document.getElementById('kOutStat').textContent='退勤済み';
+    document.getElementById('kBtnOut').className='kiosk-btn kiosk-btn-out kiosk-btn-done';document.getElementById('kBtnOut').textContent='✓ 退勤済み';
+  } else if(rec?.in){
+    document.getElementById('kOut').textContent='--:--';document.getElementById('kOut').className='kiosk-time-val';
+    document.getElementById('kOutDot').className='dot';document.getElementById('kOutStat').textContent='未打刻';
+  }
+}
+
+document.getElementById('kStaff')?.addEventListener('change',()=>loadKioskToday());
+
+function kioskPunch(){
+  const sid=document.getElementById('kStaff').value;
+  const loc=document.getElementById('kLoc').value;
+  const memo=document.getElementById('kMemo').value.trim();
+  const staff=(LS.get('tr_staff')||[]).find(s=>s.id===sid);
+  const today=dateStr();
+  const list=LS.get('tr_records')||[];
+  const idx=list.findIndex(r=>r.staffId===sid&&r.date===today);
+  const now=nowTime();
+  const settings=LS.get('tr_settings')||{workStart:'09:00'};
+  let action='';
+
+  if(idx<0){
+    const flag=now>settings.workStart?'late':'';
+    list.push({id:uid(),staffId:sid,staffName:staff?.name||'',date:today,in:now,out:'',location:loc,memo,flag,editedBy:''});
+    action='in';
+  } else if(!list[idx].out){
+    list[idx].out=now;if(memo)list[idx].memo=memo;
+    action='out';
+  } else {
+    showToast('本日の打刻はすでに完了しています','warning');return;
+  }
+  LS.set('tr_records',list);
+
+  // 完了オーバーレイ
+  const ov=document.getElementById('punchOverlay');
+  document.getElementById('ovIcon').textContent=action==='in'?'✅':'🏁';
+  document.getElementById('ovName').textContent=staff?.name||'';
+  document.getElementById('ovTime').textContent=now;
+  document.getElementById('ovMsg').textContent=action==='in'?'出勤打刻が完了しました':'退勤打刻が完了しました';
+  ov.style.background=action==='in'?'rgba(13,148,136,.92)':'rgba(26,86,219,.92)';
+  ov.classList.add('show');
+  if(navigator.vibrate)navigator.vibrate(100);
+  setTimeout(()=>{ov.classList.remove('show');loadKioskToday();document.getElementById('kMemo').value='';},2200);
+}
+
+function showToast(msg,type='default'){
+  const w=document.getElementById('toastWrap');
+  const el=document.createElement('div');el.className=`toast ${type}`;el.textContent=msg;
+  w.appendChild(el);setTimeout(()=>{el.classList.add('hide');setTimeout(()=>el.remove(),250);},3000);
+}
+
+/* セッション確認 */
+const sess=LS.get('tr_session');
+if(sess&&Date.now()-sess.ts<8*60*60*1000){window.location.href=sess.role==='admin'?'admin.html':'staff.html';}
+</script>
+</body>
+</html>

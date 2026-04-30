@@ -1,0 +1,1082 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>管理画面 | タイムレコーダー</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --blue:#1A56DB;--blue-d:#1240A8;--blue-l:#EBF0FF;
+  --teal:#0D9488;--teal-l:#CCFBF1;
+  --green:#16A34A;--green-l:#DCFCE7;
+  --red:#DC2626;--red-l:#FEE2E2;
+  --amber:#D97706;--amber-l:#FEF3C7;
+  --purple:#7C3AED;--purple-l:#EDE9FE;
+  --g50:#F8FAFC;--g100:#F1F5F9;--g200:#E2E8F0;--g300:#CBD5E1;
+  --g400:#94A3B8;--g500:#64748B;--g600:#475569;--g700:#334155;
+  --g800:#1E293B;--g900:#0F172A;
+  --font:'Helvetica Neue',Arial,'Hiragino Kaku Gothic ProN',sans-serif;
+  --r:10px;--rl:16px;--rs:6px;
+  --sh:0 1px 3px rgba(0,0,0,.08);--shm:0 4px 16px rgba(0,0,0,.10);
+}
+@media(prefers-color-scheme:dark){:root{
+  --g50:#0F172A;--g100:#1E293B;--g200:#334155;--g300:#475569;
+  --g400:#64748B;--g500:#94A3B8;--g600:#CBD5E1;--g700:#E2E8F0;
+  --g800:#F1F5F9;--g900:#F8FAFC;
+  --blue-l:#1e3a6e;--teal-l:#134e4a;--green-l:#14532d;--red-l:#7f1d1d;--amber-l:#713f12;--purple-l:#2e1065;
+}}
+body{font-family:var(--font);background:var(--g50);color:var(--g800);font-size:14px;min-height:100vh}
+
+.hdr{background:#fff;border-bottom:1px solid var(--g200);height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 24px;position:sticky;top:0;z-index:100}
+@media(prefers-color-scheme:dark){.hdr{background:var(--g100);border-color:var(--g200)}}
+.logo{display:flex;align-items:center;gap:8px;text-decoration:none}
+.logo-icon{width:28px;height:28px;background:var(--blue);border-radius:7px;display:flex;align-items:center;justify-content:center}
+.logo-icon svg{width:16px;height:16px;fill:none;stroke:white;stroke-width:2;stroke-linecap:round}
+.logo-name{font-size:14px;font-weight:700;color:var(--g900)}
+.logo-name span{color:var(--blue)}
+.admin-lbl{font-size:10px;color:var(--g400);margin-left:3px;font-weight:400}
+.hdr-right{display:flex;align-items:center;gap:10px}
+.hdr-co{font-size:12px;color:var(--g500)}
+.btn-logout{padding:5px 12px;border:1px solid var(--g200);border-radius:var(--rs);background:#fff;font-size:12px;font-weight:600;cursor:pointer;color:var(--g600);font-family:var(--font)}
+@media(prefers-color-scheme:dark){.btn-logout{background:var(--g100);border-color:var(--g200);color:var(--g700)}}
+.btn-logout:hover{background:var(--g100)}
+
+.body-wrap{display:grid;grid-template-columns:200px 1fr;gap:0;max-width:1200px;margin:0 auto;padding:20px}
+@media(max-width:700px){.body-wrap{grid-template-columns:1fr}.sidebar{display:none}}
+
+.sidebar{padding-right:16px}
+.sidebar-menu{background:#fff;border:1px solid var(--g200);border-radius:var(--rl);overflow:hidden;box-shadow:var(--sh)}
+@media(prefers-color-scheme:dark){.sidebar-menu{background:var(--g100);border-color:var(--g200)}}
+.mi{display:flex;align-items:center;gap:8px;padding:10px 14px;font-size:13px;font-weight:600;color:var(--g600);cursor:pointer;border-left:3px solid transparent;border-bottom:1px solid var(--g100);transition:all .15s;user-select:none;position:relative}
+@media(prefers-color-scheme:dark){.mi{border-color:var(--g200)}}
+.mi:last-child{border-bottom:none}
+.mi:hover{background:var(--g50);color:var(--g800)}
+.mi.active{background:var(--blue-l);color:var(--blue);border-left-color:var(--blue)}
+.mi-icon{font-size:14px;width:18px;text-align:center}
+.notif-badge{position:absolute;right:10px;top:50%;transform:translateY(-50%);background:var(--red);color:#fff;border-radius:20px;font-size:10px;font-weight:700;padding:1px 6px;min-width:18px;text-align:center}
+
+.view{display:none}.view.active{display:block}
+.page-title{margin-bottom:18px}
+.page-title h2{font-size:19px;font-weight:700}
+.page-title p{font-size:13px;color:var(--g500);margin-top:2px}
+
+.card{background:#fff;border:1px solid var(--g200);border-radius:var(--rl);box-shadow:var(--sh);overflow:hidden;margin-bottom:14px}
+@media(prefers-color-scheme:dark){.card{background:var(--g100);border-color:var(--g200)}}
+.card-head{padding:14px 18px;border-bottom:1px solid var(--g100);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+@media(prefers-color-scheme:dark){.card-head{border-color:var(--g200)}}
+.card-head h3{font-size:13px;font-weight:700}
+.card-body{padding:18px}
+
+/* アラートバナー */
+.alert-banner{background:var(--red-l);border:1px solid #F7C1C1;border-radius:var(--r);padding:10px 14px;margin-bottom:14px;display:flex;align-items:flex-start;gap:8px;font-size:13px}
+.alert-banner-icon{font-size:16px;flex-shrink:0;margin-top:1px}
+.alert-banner ul{margin:4px 0 0 16px;font-size:12px;color:var(--red)}
+.alert-banner strong{color:var(--red)}
+
+/* Stat */
+.stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:14px}
+.stat-card{background:#fff;border:1px solid var(--g200);border-radius:var(--rl);padding:16px;box-shadow:var(--sh)}
+@media(prefers-color-scheme:dark){.stat-card{background:var(--g100);border-color:var(--g200)}}
+.stat-lbl{font-size:10px;font-weight:700;color:var(--g500);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px}
+.stat-val{font-size:26px;font-weight:700;color:var(--g900);line-height:1}
+.stat-unit{font-size:13px;font-weight:400;color:var(--g400);margin-left:2px}
+.stat-sub{font-size:11px;color:var(--g400);margin-top:3px}
+
+/* Table */
+.tbl-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+thead th{padding:8px 14px;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--g500);background:var(--g50);border-bottom:1px solid var(--g200);text-align:left;white-space:nowrap}
+@media(prefers-color-scheme:dark){thead th{background:var(--g50)}}
+tbody td{padding:10px 14px;border-bottom:1px solid var(--g100);font-size:13px;vertical-align:middle}
+@media(prefers-color-scheme:dark){tbody td{border-color:var(--g200)}}
+tbody tr:last-child td{border-bottom:none}
+tbody tr:hover td{background:var(--g50)}
+
+/* Badge */
+.badge{display:inline-flex;align-items:center;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:700;white-space:nowrap;margin:1px}
+.bd-blue{background:var(--blue-l);color:var(--blue-d)}.bd-green{background:var(--green-l);color:var(--green)}
+.bd-red{background:var(--red-l);color:var(--red)}.bd-amber{background:var(--amber-l);color:var(--amber)}
+.bd-teal{background:var(--teal-l);color:var(--teal)}.bd-gray{background:var(--g100);color:var(--g600)}
+.bd-purple{background:var(--purple-l);color:var(--purple)}
+
+/* Avatar */
+.av{width:28px;height:28px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0}
+.av-blue{background:#BFDBFE;color:#1E40AF}.av-teal{background:var(--teal-l);color:var(--teal)}
+.av-amber{background:var(--amber-l);color:var(--amber)}.av-red{background:var(--red-l);color:var(--red)}
+.name-cell{display:flex;align-items:center;gap:7px}
+
+/* Buttons */
+.btn{display:inline-flex;align-items:center;gap:5px;padding:6px 12px;border-radius:var(--r);font-size:13px;font-weight:700;border:none;cursor:pointer;font-family:var(--font);transition:all .15s;white-space:nowrap}
+.btn:active{transform:scale(.98)}
+.btn-primary{background:var(--blue);color:#fff}.btn-primary:hover{background:var(--blue-d)}
+.btn-secondary{background:#fff;color:var(--g700);border:1px solid var(--g200)}.btn-secondary:hover{background:var(--g100)}
+@media(prefers-color-scheme:dark){.btn-secondary{background:var(--g100);border-color:var(--g200);color:var(--g800)}}
+.btn-danger{background:var(--red-l);color:var(--red)}.btn-danger:hover{background:#fecaca}
+.btn-success{background:var(--green-l);color:var(--green)}.btn-success:hover{background:#bbf7d0}
+.btn-sm{padding:4px 9px;font-size:11px;border-radius:var(--rs)}
+
+/* Forms */
+.form-group{margin-bottom:12px}
+.form-label{display:block;font-size:11px;font-weight:700;color:var(--g600);margin-bottom:3px}
+.form-control{width:100%;padding:8px 10px;border:1px solid var(--g200);border-radius:var(--rs);font-size:13px;font-family:var(--font);color:var(--g800);background:#fff;outline:none;transition:border-color .15s}
+@media(prefers-color-scheme:dark){.form-control{background:var(--g50);border-color:var(--g200);color:var(--g900)}}
+.form-control:focus{border-color:var(--blue);box-shadow:0 0 0 2px rgba(26,86,219,.1)}
+.form-grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
+
+/* Filter bar */
+.filter-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.filter-bar select,.filter-bar input{padding:7px 10px;border:1px solid var(--g200);border-radius:var(--r);font-size:13px;font-family:var(--font);background:#fff;color:var(--g700);outline:none}
+@media(prefers-color-scheme:dark){.filter-bar select,.filter-bar input{background:var(--g100);border-color:var(--g200);color:var(--g900)}}
+.spacer{flex:1}
+
+/* Modal */
+.modal-bg{position:fixed;inset:0;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;z-index:200;opacity:0;pointer-events:none;transition:opacity .18s;padding:16px}
+.modal-bg.open{opacity:1;pointer-events:all}
+.modal{background:#fff;border-radius:var(--rl);border:1px solid var(--g200);box-shadow:var(--shm);width:100%;max-width:420px;padding:24px;transform:translateY(6px);transition:transform .18s;max-height:90vh;overflow-y:auto}
+@media(prefers-color-scheme:dark){.modal{background:var(--g100);border-color:var(--g200)}}
+.modal-bg.open .modal{transform:translateY(0)}
+.modal-title{font-size:15px;font-weight:700;margin-bottom:16px}
+.modal-footer{display:flex;gap:8px;justify-content:flex-end;margin-top:18px}
+
+/* Toggle */
+.toggle-row{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--g100)}
+@media(prefers-color-scheme:dark){.toggle-row{border-color:var(--g200)}}
+.toggle-row:last-child{border-bottom:none}
+.toggle-lbl{font-size:13px;color:var(--g700)}
+.toggle-sub{font-size:11px;color:var(--g400);margin-top:1px}
+.toggle-row input[type=checkbox]{width:16px;height:16px;cursor:pointer;accent-color:var(--blue)}
+
+/* Graph */
+.graph-bar-wrap{display:flex;flex-direction:column;gap:8px}
+.graph-row{display:flex;align-items:center;gap:8px}
+.graph-lbl{font-size:11px;color:var(--g600);width:56px;flex-shrink:0;text-align:right}
+.graph-track{flex:1;height:20px;background:var(--g100);border-radius:var(--rs);overflow:hidden}
+.graph-fill{height:100%;border-radius:var(--rs);transition:width .4s ease;display:flex;align-items:center;padding-left:6px}
+.graph-fill-val{font-size:10px;font-weight:700;color:#fff;white-space:nowrap}
+
+/* Settings */
+.setting-row{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--g100)}
+@media(prefers-color-scheme:dark){.setting-row{border-color:var(--g200)}}
+.setting-row:last-child{border-bottom:none}
+.setting-lbl{font-size:13px;color:var(--g700)}
+
+/* List items */
+.list-item{display:flex;align-items:center;padding:6px 0;border-bottom:1px solid var(--g100);gap:8px}
+@media(prefers-color-scheme:dark){.list-item{border-color:var(--g200)}}
+.list-item:last-child{border-bottom:none}
+.list-item span{flex:1;font-size:13px}
+
+/* Export rows */
+.exp-row{display:flex;align-items:center;padding:12px 0;border-bottom:1px solid var(--g100);gap:10px}
+@media(prefers-color-scheme:dark){.exp-row{border-color:var(--g200)}}
+.exp-row:last-child{border-bottom:none}
+.exp-info{flex:1}
+.exp-info h4{font-size:13px;font-weight:700}
+.exp-info p{font-size:11px;color:var(--g400);margin-top:2px}
+
+/* Break settings */
+.break-time-row{display:flex;align-items:center;gap:8px;padding:8px;background:var(--g50);border-radius:var(--rs);margin-bottom:6px}
+@media(prefers-color-scheme:dark){.break-time-row{background:var(--g50)}}
+.break-dur-row{display:flex;align-items:center;gap:8px;padding:8px;background:var(--g50);border-radius:var(--rs);margin-bottom:6px}
+@media(prefers-color-scheme:dark){.break-dur-row{background:var(--g50)}}
+
+/* Toast */
+.toast-wrap{position:fixed;bottom:20px;right:20px;z-index:9999;display:flex;flex-direction:column;gap:6px}
+.toast{background:var(--g900);color:#fff;padding:10px 14px;border-radius:var(--r);font-size:13px;font-weight:600;display:flex;align-items:center;gap:6px;box-shadow:var(--shm);animation:tIn .2s ease;max-width:300px}
+.toast.success{background:var(--green)}.toast.error{background:var(--red)}.toast.warning{background:var(--amber)}
+.toast.hide{animation:tOut .2s ease forwards}
+@keyframes tIn{from{transform:translateX(12px);opacity:0}to{transform:translateX(0);opacity:1}}
+@keyframes tOut{to{transform:translateX(12px);opacity:0}}
+.hidden{display:none!important}
+.flex{display:flex}.items-center{align-items:center}.gap8{gap:8px}.gap6{gap:6px}
+.mt8{margin-top:8px}.mt12{margin-top:12px}.mb8{margin-bottom:8px}
+.mono{font-family:monospace;font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+
+<header class="hdr">
+  <a class="logo" href="index.html">
+    <div class="logo-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5.5l3.5 2"/></svg></div>
+    <span class="logo-name"><span>タイム</span>レコーダー<span class="admin-lbl">管理者</span></span>
+  </a>
+  <div class="hdr-right">
+    <span class="hdr-co" id="hdrCo"></span>
+    <button class="btn-logout" onclick="logout()">ログアウト</button>
+  </div>
+</header>
+
+<div class="body-wrap">
+<aside class="sidebar">
+  <div class="sidebar-menu">
+    <div class="mi active" onclick="showView('dashboard')"  id="menu-dashboard"><span class="mi-icon">📊</span>ダッシュボード</div>
+    <div class="mi"        onclick="showView('alerts')"     id="menu-alerts"><span class="mi-icon">🔔</span>アラート<span class="notif-badge hidden" id="alertBadge">0</span></div>
+    <div class="mi"        onclick="showView('attendance')" id="menu-attendance"><span class="mi-icon">📋</span>勤怠管理</div>
+    <div class="mi"        onclick="showView('requests')"   id="menu-requests"><span class="mi-icon">📝</span>修正申請<span class="notif-badge hidden" id="reqBadge">0</span></div>
+    <div class="mi"        onclick="showView('staff')"      id="menu-staff"><span class="mi-icon">👥</span>スタッフ</div>
+    <div class="mi"        onclick="showView('shift')"      id="menu-shift"><span class="mi-icon">📅</span>シフト管理</div>
+    <div class="mi"        onclick="showView('paid')"       id="menu-paid"><span class="mi-icon">🌿</span>有給管理</div>
+    <div class="mi"        onclick="showView('export')"     id="menu-export"><span class="mi-icon">📤</span>データ出力</div>
+    <div class="mi"        onclick="showView('settings')"   id="menu-settings"><span class="mi-icon">⚙️</span>設定</div>
+  </div>
+</aside>
+
+<main>
+
+<!-- ダッシュボード -->
+<div class="view active" id="view-dashboard">
+  <div class="page-title"><h2>ダッシュボード</h2><p id="dashSub"></p></div>
+  <div id="alertBannerArea"></div>
+  <div class="stat-grid" id="dashStats"></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
+    <div class="card">
+      <div class="card-head"><h3>今月の残業推移（時間）</h3></div>
+      <div class="card-body" id="otGraph"></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h3>部署別出勤率</h3></div>
+      <div class="card-body" id="deptGraph"></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-head"><h3>本日の出勤状況</h3><span style="font-size:11px;color:var(--g400)" id="todayLabel"></span></div>
+    <div class="tbl-wrap"><table><thead><tr><th>スタッフ</th><th>部署</th><th>出勤</th><th>退勤</th><th>状態</th><th>メモ</th></tr></thead><tbody id="todayTbody"></tbody></table></div>
+  </div>
+</div>
+
+<!-- アラート -->
+<div class="view" id="view-alerts">
+  <div class="page-title"><h2>アラート</h2><p>対応が必要な項目</p></div>
+  <div id="alertList"></div>
+</div>
+
+<!-- 勤怠管理 -->
+<div class="view" id="view-attendance">
+  <div class="page-title"><h2>勤怠管理</h2><p>打刻の確認・訂正</p></div>
+  <div class="filter-bar">
+    <select id="attMonth" onchange="renderAtt()"></select>
+    <select id="attStaff" onchange="renderAtt()"></select>
+    <div class="spacer"></div>
+    <button class="btn btn-secondary btn-sm" onclick="openPunchModal()">＋ 打刻追加</button>
+  </div>
+  <div id="attEditSummary"></div>
+  <div class="card"><div class="tbl-wrap"><table>
+    <thead><tr><th>日付</th><th>スタッフ</th><th>出勤</th><th>退勤</th><th>休憩</th><th>実労働</th><th>状態</th><th>場所</th><th>メモ</th><th>修正履歴</th><th>操作</th></tr></thead>
+    <tbody id="attTbody"></tbody>
+  </table></div></div>
+</div>
+
+<!-- 修正申請 -->
+<div class="view" id="view-requests">
+  <div class="page-title"><h2>修正申請</h2><p>スタッフからの打刻修正申請</p></div>
+  <div class="card"><div class="tbl-wrap"><table>
+    <thead><tr><th>申請日</th><th>スタッフ</th><th>対象日</th><th>修正内容</th><th>理由</th><th>状態</th><th>操作</th></tr></thead>
+    <tbody id="reqTbody"></tbody>
+  </table></div></div>
+</div>
+
+<!-- スタッフ管理 -->
+<div class="view" id="view-staff">
+  <div class="page-title"><h2>スタッフ管理</h2></div>
+  <div class="filter-bar">
+    <input type="text" placeholder="名前・番号で検索" id="staffSearch" oninput="renderStaff()">
+    <select id="deptFilter" onchange="renderStaff()"><option value="">すべての部署</option></select>
+    <div class="spacer"></div>
+    <button class="btn btn-primary" onclick="openStaffModal()">＋ スタッフ追加</button>
+  </div>
+  <div class="card"><div class="tbl-wrap"><table>
+    <thead><tr><th>社員番号</th><th>氏名</th><th>部署</th><th>打刻方法</th><th>権限</th><th>有給残</th><th>操作</th></tr></thead>
+    <tbody id="staffTbody"></tbody>
+  </table></div></div>
+</div>
+
+<!-- シフト管理 -->
+<div class="view" id="view-shift">
+  <div class="page-title"><h2>シフト管理</h2><p>スタッフの予定出勤を登録</p></div>
+  <div class="filter-bar">
+    <select id="shiftMonth" onchange="renderShift()"></select>
+    <div class="spacer"></div>
+    <button class="btn btn-primary" onclick="openShiftModal()">＋ シフト追加</button>
+  </div>
+  <div class="card"><div class="tbl-wrap"><table>
+    <thead><tr><th>日付</th><th>スタッフ</th><th>開始</th><th>終了</th><th>メモ</th><th>操作</th></tr></thead>
+    <tbody id="shiftTbody"></tbody>
+  </table></div></div>
+</div>
+
+<!-- 有給管理 -->
+<div class="view" id="view-paid">
+  <div class="page-title"><h2>有給管理</h2><p>有給付与・消化の管理</p></div>
+  <div class="card"><div class="tbl-wrap"><table>
+    <thead><tr><th>スタッフ</th><th>部署</th><th>付与日数</th><th>消化日数</th><th>残日数</th><th>消化率</th><th>操作</th></tr></thead>
+    <tbody id="paidTbody"></tbody>
+  </table></div></div>
+</div>
+
+<!-- データ出力 -->
+<div class="view" id="view-export">
+  <div class="page-title"><h2>データ出力</h2></div>
+  <div class="card">
+    <div class="card-body">
+      <div class="filter-bar" style="margin-bottom:18px">
+        <label style="font-size:12px;color:var(--g600)">対象月</label>
+        <select id="expMonth"></select>
+        <label style="font-size:12px;color:var(--g600)">スタッフ</label>
+        <select id="expStaff"><option value="">全スタッフ</option></select>
+      </div>
+      <div class="exp-row"><div class="exp-info"><h4>日次集計表</h4><p>日ごとの出退勤・休憩・実労働時間</p></div><button class="btn btn-secondary" onclick="expDaily()">CSV出力</button></div>
+      <div class="exp-row"><div class="exp-info"><h4>月次集計表</h4><p>月次合計・時間外・遅刻・有給</p></div><button class="btn btn-secondary" onclick="expMonthly()">CSV出力</button></div>
+      <div class="exp-row"><div class="exp-info"><h4>打刻一覧（生データ）</h4><p>全打刻データをそのまま出力</p></div><button class="btn btn-secondary" onclick="expRaw()">CSV出力</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- 設定 -->
+<div class="view" id="view-settings">
+  <div class="page-title"><h2>設定</h2></div>
+  <div class="card mb8">
+    <div class="card-head"><h3>会社情報</h3></div>
+    <div class="card-body">
+      <div class="form-grid2">
+        <div class="form-group"><label class="form-label">会社名</label><input class="form-control" id="setCompany"></div>
+        <div class="form-group"><label class="form-label">事業所名</label><input class="form-control" id="setBranch"></div>
+      </div>
+      <button class="btn btn-primary" onclick="saveSettings()">保存</button>
+    </div>
+  </div>
+  <div class="card mb8">
+    <div class="card-head"><h3>就業時間</h3></div>
+    <div class="card-body">
+      <div class="form-grid2">
+        <div class="form-group"><label class="form-label">締め日</label><input class="form-control" id="setClosing" type="number" min="1" max="31"><div style="font-size:10px;color:var(--g400);margin-top:2px">末締め→31</div></div>
+        <div class="form-group"><label class="form-label">就業開始</label><input class="form-control" id="setStart" type="time"></div>
+        <div class="form-group"><label class="form-label">就業終了</label><input class="form-control" id="setEnd" type="time"></div>
+      </div>
+      <button class="btn btn-primary" onclick="saveSettings()">保存</button>
+    </div>
+  </div>
+  <div class="card mb8">
+    <div class="card-head">
+      <h3>休憩設定</h3>
+      <select class="form-control" id="setBreakType" onchange="onBreakTypeChange()" style="width:auto;font-size:12px;padding:5px 8px">
+        <option value="manual">手動打刻</option><option value="time">時間帯指定</option>
+        <option value="duration">労働時間連動</option><option value="both">両方</option>
+      </select>
+    </div>
+    <div class="card-body">
+      <div id="breakTimeSection">
+        <div class="flex items-center gap8 mb8"><span style="font-size:12px;font-weight:700;color:var(--g700)">⏰ 時間帯指定（最大5パターン）</span><button class="btn btn-secondary btn-sm" onclick="addBreakTime()">＋ 追加</button></div>
+        <div id="breakTimeList"></div>
+      </div>
+      <div id="breakDivider" style="border-top:1px solid var(--g100);margin:12px 0"></div>
+      <div id="breakDurationSection">
+        <div style="font-size:12px;font-weight:700;color:var(--g700);margin-bottom:8px">⚖️ 労働時間連動</div>
+        <div class="break-dur-row"><span style="font-size:12px;color:var(--g600);white-space:nowrap">労働時間が</span><input class="form-control" id="bd0_h" type="number" min="1" max="12" value="6" style="width:56px"><span style="font-size:12px;color:var(--g600);white-space:nowrap">時間超 →</span><input class="form-control" id="bd0_m" type="number" min="1" max="120" value="45" style="width:56px"><span style="font-size:12px;color:var(--g600);white-space:nowrap">分の休憩</span></div>
+        <div class="break-dur-row"><span style="font-size:12px;color:var(--g600);white-space:nowrap">労働時間が</span><input class="form-control" id="bd1_h" type="number" min="1" max="12" value="8" style="width:56px"><span style="font-size:12px;color:var(--g600);white-space:nowrap">時間超 →</span><input class="form-control" id="bd1_m" type="number" min="1" max="120" value="60" style="width:56px"><span style="font-size:12px;color:var(--g600);white-space:nowrap">分の休憩</span></div>
+      </div>
+      <div style="background:var(--blue-l);padding:8px 12px;border-radius:var(--rs);font-size:12px;margin-top:12px;font-family:monospace" id="breakPreview"></div>
+      <div style="margin-top:12px"><button class="btn btn-primary" onclick="saveBreakSettings()">休憩設定を保存</button></div>
+    </div>
+  </div>
+  <div class="card mb8">
+    <div class="card-head"><h3>部署管理</h3></div>
+    <div class="card-body">
+      <div id="deptListEl" style="margin-bottom:10px"></div>
+      <div class="flex gap8 items-center"><input class="form-control" id="newDeptInput" placeholder="新しい部署名" style="max-width:180px"><button class="btn btn-primary btn-sm" onclick="addDept()">追加</button></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-head"><h3>打刻場所管理</h3></div>
+    <div class="card-body">
+      <div id="locListEl" style="margin-bottom:10px"></div>
+      <div class="flex gap8 items-center"><input class="form-control" id="newLocInput" placeholder="新しい打刻場所" style="max-width:180px"><button class="btn btn-primary btn-sm" onclick="addLoc()">追加</button></div>
+    </div>
+  </div>
+</div>
+
+</main>
+</div>
+
+<!-- スタッフモーダル -->
+<div class="modal-bg" id="staffModal">
+<div class="modal">
+  <div class="modal-title" id="staffModalTitle">スタッフ追加</div>
+  <input type="hidden" id="editStaffId">
+  <div class="form-grid2">
+    <div class="form-group"><label class="form-label">社員番号 *</label><input class="form-control" id="fId"></div>
+    <div class="form-group"><label class="form-label">氏名 *</label><input class="form-control" id="fName"></div>
+    <div class="form-group"><label class="form-label">よみがな</label><input class="form-control" id="fYomi"></div>
+    <div class="form-group"><label class="form-label">部署</label><select class="form-control" id="fDept"></select></div>
+    <div class="form-group"><label class="form-label">打刻方法</label><select class="form-control" id="fPunch"><option value="manual">手動打刻</option><option value="ic">ICカード</option><option value="both">両方</option></select></div>
+    <div class="form-group"><label class="form-label">パスワード</label><input class="form-control" id="fPass" type="password"></div>
+    <div class="form-group"><label class="form-label">有給付与日数</label><input class="form-control" id="fPaidTotal" type="number" min="0" max="40" value="10"></div>
+    <div class="form-group"><label class="form-label">有給消化済み</label><input class="form-control" id="fPaidUsed" type="number" min="0" max="40" value="0"></div>
+  </div>
+  <div style="background:var(--g50);border-radius:var(--rs);padding:10px;margin-top:4px">
+    <div class="toggle-row"><div><div class="toggle-lbl">打刻ログイン許可</div><div class="toggle-sub">自分でログインして打刻</div></div><input type="checkbox" id="fLogin"></div>
+    <div class="toggle-row"><div><div class="toggle-lbl">打刻履歴の閲覧</div><div class="toggle-sub">自分の履歴を確認</div></div><input type="checkbox" id="fHist"></div>
+  </div>
+  <div class="modal-footer"><button class="btn btn-secondary" onclick="closeModal('staffModal')">キャンセル</button><button class="btn btn-primary" onclick="saveStaff()">保存</button></div>
+</div>
+</div>
+
+<!-- 打刻モーダル -->
+<div class="modal-bg" id="punchModal">
+<div class="modal">
+  <div class="modal-title">打刻を追加・訂正</div>
+  <input type="hidden" id="editRecId">
+  <div class="form-group"><label class="form-label">スタッフ</label><select class="form-control" id="pStaff"></select></div>
+  <div class="form-group"><label class="form-label">日付</label><input class="form-control" id="pDate" type="date"></div>
+  <div class="form-grid2">
+    <div class="form-group"><label class="form-label">出勤時刻</label><input class="form-control" id="pIn" type="time"></div>
+    <div class="form-group"><label class="form-label">退勤時刻</label><input class="form-control" id="pOut" type="time"></div>
+  </div>
+  <div class="form-group"><label class="form-label">場所</label><select class="form-control" id="pLoc"></select></div>
+  <div class="form-group"><label class="form-label">備考</label>
+    <select class="form-control" id="pFlag"><option value="">なし</option><option value="late">遅刻</option><option value="paid">有給休暇</option><option value="special">特別休暇</option><option value="absent">欠勤</option><option value="holiday">休日労働</option></select>
+  </div>
+  <div class="modal-footer"><button class="btn btn-secondary" onclick="closeModal('punchModal')">キャンセル</button><button class="btn btn-primary" onclick="savePunch()">保存</button></div>
+</div>
+</div>
+
+<!-- シフトモーダル -->
+<div class="modal-bg" id="shiftModal">
+<div class="modal">
+  <div class="modal-title">シフトを登録</div>
+  <input type="hidden" id="editShiftId">
+  <div class="form-group"><label class="form-label">スタッフ</label><select class="form-control" id="sStaff"></select></div>
+  <div class="form-group"><label class="form-label">日付</label><input class="form-control" id="sDate" type="date"></div>
+  <div class="form-grid2">
+    <div class="form-group"><label class="form-label">開始</label><input class="form-control" id="sStart" type="time" value="09:00"></div>
+    <div class="form-group"><label class="form-label">終了</label><input class="form-control" id="sEnd" type="time" value="18:00"></div>
+  </div>
+  <div class="form-group"><label class="form-label">メモ</label><input class="form-control" id="sMemo" placeholder="任意"></div>
+  <div class="modal-footer"><button class="btn btn-secondary" onclick="closeModal('shiftModal')">キャンセル</button><button class="btn btn-primary" onclick="saveShift()">保存</button></div>
+</div>
+</div>
+
+<!-- 有給編集モーダル -->
+<div class="modal-bg" id="paidModal">
+<div class="modal">
+  <div class="modal-title" id="paidModalTitle">有給を編集</div>
+  <input type="hidden" id="editPaidId">
+  <div class="form-group"><label class="form-label">付与日数</label><input class="form-control" id="paidTotal" type="number" min="0" max="40"></div>
+  <div class="form-group"><label class="form-label">消化済み日数</label><input class="form-control" id="paidUsed" type="number" min="0" max="40"></div>
+  <div class="modal-footer"><button class="btn btn-secondary" onclick="closeModal('paidModal')">キャンセル</button><button class="btn btn-primary" onclick="savePaid()">保存</button></div>
+</div>
+</div>
+
+<div class="toast-wrap" id="toastWrap"></div>
+
+<script>
+const pad=n=>String(n).padStart(2,'0');
+const dateStr=(d=new Date())=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const fmtDate=str=>{const d=new Date(str+'T00:00:00');return`${d.getMonth()+1}/${d.getDate()}(${'日月火水木金土'[d.getDay()]})`;};
+const diffMin=(t1,t2)=>{if(!t1||!t2)return 0;const[h1,m1]=t1.split(':').map(Number);const[h2,m2]=t2.split(':').map(Number);return(h2*60+m2)-(h1*60+m1);};
+const minToHM=m=>{const h=Math.floor(Math.abs(m)/60);const mn=Math.abs(m)%60;return`${h}h${pad(mn)}m`;};
+const uid=()=>Math.random().toString(36).slice(2)+Date.now().toString(36);
+const LS={get:k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set:(k,v)=>localStorage.setItem(k,JSON.stringify(v))};
+const FLAG={late:'遅刻',paid:'有給休暇',special:'特別休暇',absent:'欠勤',holiday:'休日労働'};
+const FCLASS={late:'bd-amber',paid:'bd-green',special:'bd-teal',absent:'bd-red',holiday:'bd-blue'};
+const AVC=['blue','teal','amber','red'];
+
+const sess=LS.get('tr_session');
+if(!sess||sess.role!=='admin'||Date.now()-sess.ts>8*60*60*1000){window.location.href='index.html';}
+
+function calcBreakMin(inT,outT,s){
+  if(!inT||!outT)return 0;
+  const type=s.breakType||'time';const raw=diffMin(inT,outT);let bMin=0;
+  if(type==='manual')return 0;
+  if(type==='time'||type==='both'){
+    const[ih,im]=inT.split(':').map(Number);const[oh,om]=outT.split(':').map(Number);
+    const inA=ih*60+im,outA=oh*60+om;
+    (s.breakTimes||[{start:'12:00',end:'13:00'}]).forEach(b=>{
+      if(!b.start||!b.end)return;
+      const[bsh,bsm]=b.start.split(':').map(Number);const[beh,bem]=b.end.split(':').map(Number);
+      bMin+=Math.max(0,Math.min(outA,beh*60+bem)-Math.max(inA,bsh*60+bsm));
+    });
+  }
+  if(type==='duration'||type==='both'){
+    const durs=(s.breakDurations||[]).filter(d=>raw>d.hours*60).map(d=>d.mins);
+    const db=durs.length?Math.max(...durs):0;
+    bMin=type==='both'?Math.max(bMin,db):db;
+  }
+  return bMin;
+}
+
+function monthlySummary(staffId,ym){
+  const recs=getRecords().filter(r=>r.staffId===staffId&&r.date.startsWith(ym)&&r.in&&r.out);
+  const s=LS.get('tr_settings')||{workStart:'09:00',workEnd:'18:00'};
+  const stdMin=diffMin(s.workStart,s.workEnd)-calcBreakMin(s.workStart,s.workEnd,s);
+  let days=0,totalMin=0,otMin=0,late=0,paid=0;
+  recs.forEach(r=>{days++;const b=calcBreakMin(r.in,r.out,s);const m=Math.max(0,diffMin(r.in,r.out)-b);totalMin+=m;if(m>stdMin)otMin+=m-stdMin;if(r.flag==='late')late++;if(r.flag==='paid')paid++;});
+  return{days,totalMin,otMin,late,paid};
+}
+
+function getStaff(){return(LS.get('tr_staff')||[]).filter(s=>s.active);}
+function getRecords(){return LS.get('tr_records')||[];}
+
+function init(){
+  const s=LS.get('tr_settings')||{};
+  document.getElementById('hdrCo').textContent=`${s.companyName||''}　${s.branchName||''}`;
+  initMonthSelects();renderDashboard();loadSettings();renderDepts();renderLocs();
+  updateBadges();
+}
+
+function showView(v){
+  document.querySelectorAll('.view').forEach(el=>el.classList.remove('active'));
+  document.querySelectorAll('.mi').forEach(el=>el.classList.remove('active'));
+  document.getElementById('view-'+v).classList.add('active');
+  document.getElementById('menu-'+v).classList.add('active');
+  const map={attendance:()=>{initAttSelects();renderAtt();},requests:renderRequests,staff:renderStaff,shift:()=>{initShiftMonth();renderShift();},paid:renderPaid,export:initExpSelects,alerts:renderAlerts};
+  if(map[v])map[v]();
+}
+
+function initMonthSelects(){
+  const now=new Date();const months=[];
+  for(let i=0;i<12;i++){const d=new Date(now.getFullYear(),now.getMonth()-i,1);months.push({val:`${d.getFullYear()}-${pad(d.getMonth()+1)}`,lbl:`${d.getFullYear()}年${d.getMonth()+1}月`});}
+  const html=months.map(m=>`<option value="${m.val}">${m.lbl}</option>`).join('');
+  ['attMonth','expMonth'].forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML=html;});
+}
+
+/* ---- ダッシュボード ---- */
+function renderDashboard(){
+  const now=new Date();const ym=`${now.getFullYear()}-${pad(now.getMonth()+1)}`;
+  document.getElementById('dashSub').textContent=`${now.getFullYear()}年${now.getMonth()+1}月`;
+  document.getElementById('todayLabel').textContent=`${now.getMonth()+1}/${now.getDate()}（${'日月火水木金土'[now.getDay()]}）`;
+  const staff=getStaff();let totalDays=0,totalOT=0,lateTotal=0,punchMissing=0;
+  staff.forEach(s=>{const sm=monthlySummary(s.id,ym);totalDays+=sm.days;totalOT+=sm.otMin;lateTotal+=sm.late;});
+  // 打刻漏れ判定
+  const today=dateStr();const todayRecs=getRecords().filter(r=>r.date===today);
+  const nowH=now.getHours();
+  if(nowH>=now.getHours()){staff.forEach(s=>{const r=todayRecs.find(r=>r.staffId===s.id);if(!r||!r.out&&now.getHours()>=18)punchMissing++;});}
+
+  document.getElementById('dashStats').innerHTML=`
+    <div class="stat-card"><div class="stat-lbl">スタッフ数</div><div class="stat-val">${staff.length}<span class="stat-unit">名</span></div></div>
+    <div class="stat-card"><div class="stat-lbl">今月の延べ出勤</div><div class="stat-val">${totalDays}<span class="stat-unit">日</span></div></div>
+    <div class="stat-card"><div class="stat-lbl">時間外合計</div><div class="stat-val" style="color:${totalOT>2400?'var(--red)':totalOT>1200?'var(--amber)':'inherit'}">${Math.floor(totalOT/60)}<span class="stat-unit">h</span></div><div class="stat-sub">${totalOT%60}分</div></div>
+    <div class="stat-card"><div class="stat-lbl">遅刻件数</div><div class="stat-val" style="color:${lateTotal>0?'var(--amber)':'inherit'}">${lateTotal}<span class="stat-unit">件</span></div></div>`;
+
+  // アラートバナー
+  const alerts=buildAlerts();
+  const bannerEl=document.getElementById('alertBannerArea');
+  if(alerts.length){
+    bannerEl.innerHTML=`<div class="alert-banner"><span class="alert-banner-icon">⚠️</span><div><strong>要対応 ${alerts.length}件</strong><ul>${alerts.slice(0,3).map(a=>`<li>${a.msg}</li>`).join('')}${alerts.length>3?`<li>他 ${alerts.length-3}件...</li>`:''}</ul></div></div>`;
+  } else bannerEl.innerHTML='';
+
+  // 棒グラフ（残業）
+  renderOTGraph(staff,ym);
+  // 部署別出勤率
+  renderDeptGraph(staff,ym);
+
+  // 本日の状況
+  const tbody=document.getElementById('todayTbody');
+  tbody.innerHTML=staff.map((s,i)=>{
+    const r=todayRecs.find(r=>r.staffId===s.id);
+    const badge=r?(r.out?'<span class="badge bd-blue">退勤済み</span>':'<span class="badge bd-teal">出勤中</span>'):'<span class="badge bd-gray">未出勤</span>';
+    return`<tr><td><div class="name-cell"><div class="av av-${s.avatarColor||AVC[i%4]}">${s.name.slice(0,1)}</div>${s.name}</div></td><td><span style="color:var(--g500)">${s.dept}</span></td><td class="mono">${r?.in||'─'}</td><td class="mono">${r?.out||'─'}</td><td>${badge}</td><td style="font-size:11px;color:var(--g500);max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${r?.memo||'─'}</td></tr>`;
+  }).join('')||'<tr><td colspan="6" style="text-align:center;padding:20px;color:var(--g400)">スタッフが登録されていません</td></tr>';
+}
+
+function renderOTGraph(staff,ym){
+  const settings=LS.get('tr_settings')||{};
+  const data=staff.map(s=>{const sm=monthlySummary(s.id,ym);return{name:s.name.split(' ')[0],ot:Math.round(sm.otMin/60*10)/10};});
+  const max=Math.max(...data.map(d=>d.ot),1);
+  document.getElementById('otGraph').innerHTML=`<div class="graph-bar-wrap">${data.map(d=>{
+    const pct=Math.round(d.ot/max*100);
+    const color=d.ot>40?'var(--red)':d.ot>20?'var(--amber)':'var(--blue)';
+    return`<div class="graph-row"><div class="graph-lbl">${d.name}</div><div class="graph-track"><div class="graph-fill" style="width:${pct}%;background:${color}"><span class="graph-fill-val">${d.ot}h</span></div></div></div>`;
+  }).join('')}</div>`;
+}
+
+function renderDeptGraph(staff,ym){
+  const depts=LS.get('tr_depts')||[];
+  const recs=getRecords().filter(r=>r.date.startsWith(ym)&&r.in);
+  const today=dateStr();const workdays=getRecords().filter(r=>r.date.startsWith(ym)).map(r=>r.date).filter((v,i,a)=>a.indexOf(v)===i).length||1;
+  const data=depts.map(d=>{
+    const dStaff=staff.filter(s=>s.dept===d);
+    const total=dStaff.length*workdays;
+    const actual=recs.filter(r=>dStaff.some(s=>s.id===r.staffId)).length;
+    const rate=total?Math.round(actual/total*100):0;
+    return{name:d,rate};
+  }).filter(d=>d.rate>0||staff.some(s=>s.dept===d));
+  document.getElementById('deptGraph').innerHTML=`<div class="graph-bar-wrap">${data.map(d=>{
+    const color=d.rate>=90?'var(--green)':d.rate>=70?'var(--blue)':'var(--amber)';
+    return`<div class="graph-row"><div class="graph-lbl" style="font-size:10px">${d.name.slice(0,5)}</div><div class="graph-track"><div class="graph-fill" style="width:${d.rate}%;background:${color}"><span class="graph-fill-val">${d.rate}%</span></div></div></div>`;
+  }).join('')}</div>`;
+}
+
+/* ---- アラート ---- */
+function buildAlerts(){
+  const now=new Date();const ym=`${now.getFullYear()}-${pad(now.getMonth()+1)}`;
+  const staff=getStaff();const alerts=[];
+  const today=dateStr();const todayRecs=getRecords().filter(r=>r.date===today);
+
+  staff.forEach(s=>{
+    const sm=monthlySummary(s.id,ym);
+    if(sm.otMin>=2400)alerts.push({type:'ot',msg:`${s.name} — 今月の残業が40時間を超えています（${Math.floor(sm.otMin/60)}h）`,level:'red'});
+    const sl=LS.get('tr_staff').find(x=>x.id===s.id)||{};
+    const rem=(sl.paidLeaveTotal||0)-(sl.paidLeaveUsed||0);
+    if(rem===0)alerts.push({type:'paid',msg:`${s.name} — 有給残日数が0日です`,level:'amber'});
+    const r=todayRecs.find(r=>r.staffId===s.id);
+    if(!r)alerts.push({type:'punch',msg:`${s.name} — 本日の出勤打刻がありません`,level:'amber'});
+  });
+
+  const reqs=(LS.get('tr_requests')||[]).filter(r=>r.status==='pending');
+  if(reqs.length)alerts.push({type:'req',msg:`未処理の修正申請が${reqs.length}件あります`,level:'blue'});
+  return alerts;
+}
+
+function updateBadges(){
+  const alerts=buildAlerts();
+  const ab=document.getElementById('alertBadge');
+  if(alerts.length){ab.textContent=alerts.length;ab.classList.remove('hidden');}else ab.classList.add('hidden');
+  const reqs=(LS.get('tr_requests')||[]).filter(r=>r.status==='pending').length;
+  const rb=document.getElementById('reqBadge');
+  if(reqs){rb.textContent=reqs;rb.classList.remove('hidden');}else rb.classList.add('hidden');
+}
+
+function renderAlerts(){
+  const alerts=buildAlerts();
+  const el=document.getElementById('alertList');
+  if(!alerts.length){el.innerHTML='<div class="card"><div class="card-body" style="text-align:center;padding:32px;color:var(--g400)">現在、対応が必要なアラートはありません ✓</div></div>';return;}
+  const colors={red:'bd-red',amber:'bd-amber',blue:'bd-blue'};
+  el.innerHTML=alerts.map(a=>`<div class="card" style="margin-bottom:10px"><div class="card-body" style="display:flex;align-items:center;gap:10px"><span class="badge ${colors[a.level]||'bd-gray'}">${{ot:'残業超過',paid:'有給',punch:'打刻漏れ',req:'修正申請'}[a.type]||'注意'}</span><span style="font-size:13px">${a.msg}</span></div></div>`).join('');
+}
+
+/* ---- 勤怠テーブル ---- */
+function initAttSelects(){
+  const staff=getStaff();
+  document.getElementById('attStaff').innerHTML='<option value="">全スタッフ</option>'+staff.map(s=>`<option value="${s.id}">${s.name}</option>`).join('');
+}
+
+function renderAtt(){
+  const ym=document.getElementById('attMonth').value;
+  const sid=document.getElementById('attStaff').value;
+  const s=LS.get('tr_settings')||{};
+  let recs=getRecords().filter(r=>r.date.startsWith(ym));
+  if(sid)recs=recs.filter(r=>r.staffId===sid);
+  recs.sort((a,b)=>b.date.localeCompare(a.date)||a.staffId.localeCompare(b.staffId));
+
+  // 修正サマリー
+  const editedCount=recs.filter(r=>r.editCount>0||r.isManual||r.editedBy==='admin(approved)').length;
+  const totalCount=recs.length;
+  const summaryEl=document.getElementById('attEditSummary');
+  if(summaryEl){
+    if(editedCount>0){
+      const pct=totalCount?Math.round(editedCount/totalCount*100):0;
+      const color=pct>=30?'var(--red)':pct>=15?'var(--amber)':'var(--blue)';
+      summaryEl.innerHTML=`<div style="display:flex;align-items:center;gap:10px;padding:8px 14px;background:var(--g50);border-radius:var(--rs);margin-bottom:12px;font-size:12px;border:1px solid var(--g200)">
+        <span style="font-weight:700;color:${color}">✏️ 修正あり ${editedCount}件 / ${totalCount}件（${pct}%）</span>
+        <span style="color:var(--g400)">─ 修正のある行はハイライトされています</span>
+      </div>`;
+    } else {
+      summaryEl.innerHTML=`<div style="padding:8px 14px;background:var(--green-l);border-radius:var(--rs);margin-bottom:12px;font-size:12px;color:var(--green);border:1px solid #bbf7d0">✓ この期間の修正はありません</div>`;
+    }
+  }
+
+  document.getElementById('attTbody').innerHTML=recs.map(r=>{
+    const bMin=calcBreakMin(r.in,r.out,s);
+    const dur=(r.in&&r.out)?minToHM(Math.max(0,diffMin(r.in,r.out)-bMin)):'─';
+    const badge=r.flag?`<span class="badge ${FCLASS[r.flag]||''}">${FLAG[r.flag]||r.flag}</span>`:'─';
+    const isEdited=r.editCount>0||r.isManual||r.editedBy==='admin(approved)';
+    const editCount=r.editCount||0;
+    const rowBg=isEdited?(editCount>=3?'background:rgba(220,38,38,.04)':editCount>=1?'background:rgba(215,119,6,.03)':'background:rgba(26,86,219,.03)'):'';
+
+    // 修正バッジ
+    let editBadge='';
+    if(r.isManual&&!r.editCount){
+      editBadge='<span class="badge bd-blue" style="font-size:10px">手動追加</span>';
+    } else if(r.editedBy==='admin(approved)'){
+      editBadge='<span class="badge bd-purple" style="font-size:10px">申請承認</span>';
+    } else if(editCount>=3){
+      editBadge=`<span class="badge bd-red" style="font-size:10px">修正${editCount}回</span>`;
+    } else if(editCount>=1){
+      editBadge=`<span class="badge bd-amber" style="font-size:10px">修正${editCount}回</span>`;
+    }
+
+    // 履歴tooltip用データ
+    const hist=r.editHistory||[];
+    const histTip=hist.length?`最終修正: ${r.editedAt||''}\n`+hist.map(h=>`${h.at} ${h.in}→${h.out}`).join('\n'):'';
+
+    return`<tr style="${rowBg}">
+      <td style="font-size:11px;white-space:nowrap">${fmtDate(r.date)}</td>
+      <td><div class="name-cell" style="font-size:12px">${r.staffName}</div></td>
+      <td class="mono" style="${isEdited?'font-weight:700':''}">${r.in||'─'}</td>
+      <td class="mono" style="${isEdited?'font-weight:700':''}">${r.out||'─'}</td>
+      <td class="mono" style="font-size:11px;color:var(--g500)">${bMin?bMin+'分':'─'}</td>
+      <td class="mono">${dur}</td><td>${badge}</td>
+      <td style="font-size:11px;color:var(--g500)">${r.location||'─'}</td>
+      <td style="font-size:11px;color:var(--g500);max-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${r.memo||'─'}</td>
+      <td style="white-space:nowrap">
+        ${editBadge?`<div title="${histTip}" style="cursor:help;margin-bottom:3px">${editBadge}</div>`:''}
+        ${r.editedAt?`<div style="font-size:10px;color:var(--g400)">${r.editedAt.slice(5)}</div>`:''}
+      </td>
+      <td style="white-space:nowrap;display:flex;gap:4px">
+        <button class="btn btn-secondary btn-sm" onclick="openEditPunch('${r.id}')">編集</button>
+        <button class="btn btn-danger btn-sm" onclick="delRec('${r.id}')">削除</button>
+      </td>
+    </tr>`;
+  }).join('')||'<tr><td colspan="11" style="text-align:center;padding:24px;color:var(--g400)">打刻データがありません</td></tr>';
+}
+
+/* ---- 修正申請 ---- */
+function renderRequests(){
+  const reqs=(LS.get('tr_requests')||[]).sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
+  const stMap={pending:'<span class="badge bd-amber">審査中</span>',approved:'<span class="badge bd-green">承認</span>',rejected:'<span class="badge bd-red">却下</span>'};
+  document.getElementById('reqTbody').innerHTML=reqs.map(r=>`<tr>
+    <td style="font-size:11px">${r.createdAt}</td>
+    <td style="font-size:12px">${r.staffName}</td>
+    <td style="font-size:11px">${fmtDate(r.date)}</td>
+    <td class="mono" style="font-size:11px">${r.in||'─'}〜${r.out||'─'}</td>
+    <td style="font-size:11px;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${r.reason}</td>
+    <td>${stMap[r.status]||''}</td>
+    <td style="white-space:nowrap;display:flex;gap:4px">
+      ${r.status==='pending'?`<button class="btn btn-success btn-sm" onclick="handleReq('${r.id}','approved')">承認</button><button class="btn btn-danger btn-sm" onclick="handleReq('${r.id}','rejected')">却下</button>`:''}
+    </td>
+  </tr>`).join('')||'<tr><td colspan="7" style="text-align:center;padding:24px;color:var(--g400)">修正申請はありません</td></tr>';
+  updateBadges();
+}
+
+function handleReq(id,status){
+  const reqs=LS.get('tr_requests')||[];
+  const idx=reqs.findIndex(r=>r.id===id);if(idx<0)return;
+  reqs[idx].status=status;
+  if(status==='approved'){
+    // 打刻に反映
+    const req=reqs[idx];
+    const list=getRecords();
+    const ri=list.findIndex(r=>r.staffId===req.staffId&&r.date===req.date);
+    if(ri>=0){list[ri].in=req.in||list[ri].in;list[ri].out=req.out||list[ri].out;list[ri].editedBy='admin(approved)';}
+    else list.push({id:uid(),staffId:req.staffId,staffName:req.staffName,date:req.date,in:req.in,out:req.out,location:'',memo:req.reason,flag:'',editedBy:'admin(approved)'});
+    LS.set('tr_records',list);
+    showToast('承認しました。打刻データを更新しました','success');
+  } else showToast('却下しました','warning');
+  LS.set('tr_requests',reqs);renderRequests();
+}
+
+/* ---- スタッフ ---- */
+function renderStaff(){
+  const q=(document.getElementById('staffSearch')?.value||'').toLowerCase();
+  const dept=document.getElementById('deptFilter')?.value||'';
+  const depts=LS.get('tr_depts')||[];
+  const dfEl=document.getElementById('deptFilter');
+  const prev=dfEl.value;
+  dfEl.innerHTML='<option value="">すべての部署</option>'+depts.map(d=>`<option value="${d}">${d}</option>`).join('');
+  dfEl.value=prev;
+
+  let staff=getStaff().filter(s=>{
+    const mq=!q||s.name.toLowerCase().includes(q)||s.id.toLowerCase().includes(q)||(s.yomi||'').includes(q);
+    const md=!dept||s.dept===dept;
+    return mq&&md;
+  });
+  const ml={manual:'手動打刻',ic:'ICカード',both:'両方'};
+  document.getElementById('staffTbody').innerHTML=staff.map((s,i)=>{
+    const rem=(s.paidLeaveTotal||0)-(s.paidLeaveUsed||0);
+    return`<tr>
+      <td class="mono" style="font-size:11px;color:var(--g500)">${s.id}</td>
+      <td><div class="name-cell"><div class="av av-${s.avatarColor||AVC[i%4]}">${s.name.slice(0,1)}</div><div><div style="font-size:13px">${s.name}</div><div style="font-size:10px;color:var(--g400)">${s.yomi||''}</div></div></div></td>
+      <td style="color:var(--g500);font-size:12px">${s.dept}</td>
+      <td><span class="badge bd-blue">${ml[s.punchMethod]||s.punchMethod}</span></td>
+      <td>${s.loginEnabled?'<span class="badge bd-teal">打刻ログイン</span>':''}${s.historyEnabled?'<span class="badge bd-gray">履歴閲覧</span>':''}</td>
+      <td><span style="font-size:13px;font-weight:700;color:${rem<=2?'var(--red)':rem<=5?'var(--amber)':'inherit'}">${rem}</span><span style="font-size:11px;color:var(--g400)"> / ${s.paidLeaveTotal||0}日</span></td>
+      <td style="white-space:nowrap;display:flex;gap:4px">
+        <button class="btn btn-secondary btn-sm" onclick="openStaffModal('${s.id}')">編集</button>
+        <button class="btn btn-danger btn-sm" onclick="delStaff('${s.id}')">削除</button>
+      </td>
+    </tr>`;
+  }).join('')||'<tr><td colspan="7" style="text-align:center;padding:24px;color:var(--g400)">該当するスタッフがいません</td></tr>';
+}
+
+function openStaffModal(id){
+  const depts=LS.get('tr_depts')||[];
+  document.getElementById('fDept').innerHTML=depts.map(d=>`<option>${d}</option>`).join('');
+  if(id){
+    const s=getStaff().find(x=>x.id===id);if(!s)return;
+    document.getElementById('staffModalTitle').textContent='スタッフ編集';
+    document.getElementById('editStaffId').value=s.id;
+    document.getElementById('fId').value=s.id;document.getElementById('fId').disabled=true;
+    document.getElementById('fName').value=s.name;document.getElementById('fYomi').value=s.yomi||'';
+    document.getElementById('fDept').value=s.dept;document.getElementById('fPunch').value=s.punchMethod||'manual';
+    document.getElementById('fLogin').checked=!!s.loginEnabled;document.getElementById('fHist').checked=!!s.historyEnabled;
+    document.getElementById('fPass').value='';document.getElementById('fPass').placeholder='変更する場合のみ';
+    document.getElementById('fPaidTotal').value=s.paidLeaveTotal||10;
+    document.getElementById('fPaidUsed').value=s.paidLeaveUsed||0;
+  } else {
+    document.getElementById('staffModalTitle').textContent='スタッフ追加';
+    document.getElementById('editStaffId').value='';document.getElementById('fId').value='';document.getElementById('fId').disabled=false;
+    document.getElementById('fName').value='';document.getElementById('fYomi').value='';
+    document.getElementById('fPunch').value='manual';document.getElementById('fLogin').checked=true;document.getElementById('fHist').checked=false;
+    document.getElementById('fPass').value='';document.getElementById('fPass').placeholder='ログイン用パスワード';
+    document.getElementById('fPaidTotal').value=10;document.getElementById('fPaidUsed').value=0;
+  }
+  openModal('staffModal');
+}
+
+function saveStaff(){
+  const editId=document.getElementById('editStaffId').value;
+  const id=document.getElementById('fId').value.trim();const name=document.getElementById('fName').value.trim();
+  if(!id||!name){showToast('社員番号と氏名は必須です','error');return;}
+  const data={id,name,yomi:document.getElementById('fYomi').value.trim(),dept:document.getElementById('fDept').value,punchMethod:document.getElementById('fPunch').value,loginEnabled:document.getElementById('fLogin').checked,historyEnabled:document.getElementById('fHist').checked,active:true,avatarColor:AVC[getStaff().length%4],paidLeaveTotal:parseInt(document.getElementById('fPaidTotal').value)||10,paidLeaveUsed:parseInt(document.getElementById('fPaidUsed').value)||0};
+  const pass=document.getElementById('fPass').value;if(pass)data.password=pass;
+  let list=LS.get('tr_staff')||[];
+  if(editId){const idx=list.findIndex(s=>s.id===editId);if(idx>=0)list[idx]={...list[idx],...data};}
+  else{if(list.find(s=>s.id===id)){showToast('この社員番号は既に使われています','error');return;}list.push(data);}
+  LS.set('tr_staff',list);closeModal('staffModal');renderStaff();renderDashboard();showToast(editId?'更新しました':'スタッフを登録しました','success');
+}
+
+function delStaff(id){
+  if(!confirm('このスタッフを削除しますか？'))return;
+  const list=(LS.get('tr_staff')||[]).map(s=>s.id===id?{...s,active:false}:s);
+  LS.set('tr_staff',list);renderStaff();renderDashboard();showToast('削除しました','success');
+}
+
+/* ---- 打刻 CRUD ---- */
+function openPunchModal(){
+  const staff=getStaff();const locs=LS.get('tr_locations')||['本社'];
+  document.getElementById('pStaff').innerHTML=staff.map(s=>`<option value="${s.id}">${s.name}</option>`).join('');
+  document.getElementById('pLoc').innerHTML=locs.map(l=>`<option>${l}</option>`).join('');
+  document.getElementById('editRecId').value='';document.getElementById('pDate').value=dateStr();
+  document.getElementById('pIn').value='';document.getElementById('pOut').value='';document.getElementById('pFlag').value='';
+  openModal('punchModal');
+}
+function openEditPunch(id){
+  const rec=getRecords().find(r=>r.id===id);if(!rec)return;
+  const staff=getStaff();const locs=LS.get('tr_locations')||['本社'];
+  document.getElementById('pStaff').innerHTML=staff.map(s=>`<option value="${s.id}"${s.id===rec.staffId?' selected':''}>${s.name}</option>`).join('');
+  document.getElementById('pLoc').innerHTML=locs.map(l=>`<option${l===rec.location?' selected':''}>${l}</option>`).join('');
+  document.getElementById('editRecId').value=id;document.getElementById('pDate').value=rec.date;
+  document.getElementById('pIn').value=rec.in||'';document.getElementById('pOut').value=rec.out||'';document.getElementById('pFlag').value=rec.flag||'';
+  openModal('punchModal');
+}
+function savePunch(){
+  const editId=document.getElementById('editRecId').value;
+  const staffId=document.getElementById('pStaff').value;const date=document.getElementById('pDate').value;
+  if(!staffId||!date){showToast('スタッフと日付は必須です','error');return;}
+  const s=getStaff().find(x=>x.id===staffId);
+  const now=new Date();
+  const editedAt=`${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+  const data={staffId,staffName:s?.name||'',date,in:document.getElementById('pIn').value,out:document.getElementById('pOut').value,location:document.getElementById('pLoc').value,flag:document.getElementById('pFlag').value,memo:'',editedBy:'admin',editedAt};
+  let list=getRecords();
+  if(editId){
+    const idx=list.findIndex(r=>r.id===editId);
+    if(idx>=0){
+      const prev=list[idx];
+      const history=prev.editHistory||[];
+      if(prev.in||prev.out){
+        history.push({at:prev.editedAt||'初回打刻',by:prev.editedBy||'スタッフ',in:prev.in,out:prev.out});
+      }
+      list[idx]={...prev,...data,editHistory:history,editCount:(prev.editCount||0)+1};
+    }
+  } else {
+    list.push({...data,id:uid(),editHistory:[],editCount:0,isManual:true});
+  }
+  LS.set('tr_records',list);closeModal('punchModal');renderAtt();renderDashboard();showToast('保存しました','success');
+}
+function delRec(id){
+  if(!confirm('この打刻データを削除しますか？'))return;
+  LS.set('tr_records',getRecords().filter(r=>r.id!==id));renderAtt();renderDashboard();showToast('削除しました','success');
+}
+
+/* ---- シフト ---- */
+function initShiftMonth(){
+  if(document.getElementById('shiftMonth').innerHTML)return;
+  const now=new Date();const months=[];
+  for(let i=-1;i<3;i++){const d=new Date(now.getFullYear(),now.getMonth()+i,1);months.push({val:`${d.getFullYear()}-${pad(d.getMonth()+1)}`,lbl:`${d.getFullYear()}年${d.getMonth()+1}月`});}
+  document.getElementById('shiftMonth').innerHTML=months.map((m,i)=>`<option value="${m.val}"${i===1?' selected':''}>${m.lbl}</option>`).join('');
+}
+function renderShift(){
+  const ym=document.getElementById('shiftMonth').value;
+  const shifts=(LS.get('tr_shifts')||[]).filter(s=>s.date.startsWith(ym)).sort((a,b)=>a.date.localeCompare(b.date));
+  document.getElementById('shiftTbody').innerHTML=shifts.map(s=>`<tr>
+    <td style="font-size:12px">${fmtDate(s.date)}</td>
+    <td style="font-size:12px">${s.staffName}</td>
+    <td class="mono">${s.start}</td><td class="mono">${s.end}</td>
+    <td style="font-size:11px;color:var(--g500)">${s.memo||'─'}</td>
+    <td><button class="btn btn-danger btn-sm" onclick="delShift('${s.id}')">削除</button></td>
+  </tr>`).join('')||'<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--g400)">シフトが登録されていません</td></tr>';
+}
+function openShiftModal(){
+  const staff=getStaff();
+  document.getElementById('sStaff').innerHTML=staff.map(s=>`<option value="${s.id}">${s.name}</option>`).join('');
+  document.getElementById('sDate').value=dateStr();document.getElementById('sMemo').value='';
+  document.getElementById('editShiftId').value='';
+  openModal('shiftModal');
+}
+function saveShift(){
+  const staffId=document.getElementById('sStaff').value;const date=document.getElementById('sDate').value;
+  const start=document.getElementById('sStart').value;const end=document.getElementById('sEnd').value;
+  if(!staffId||!date){showToast('スタッフと日付は必須です','error');return;}
+  const s=getStaff().find(x=>x.id===staffId);
+  const shifts=LS.get('tr_shifts')||[];
+  shifts.push({id:uid(),staffId,staffName:s?.name||'',date,start,end,memo:document.getElementById('sMemo').value});
+  LS.set('tr_shifts',shifts);closeModal('shiftModal');renderShift();showToast('シフトを登録しました','success');
+}
+function delShift(id){
+  LS.set('tr_shifts',(LS.get('tr_shifts')||[]).filter(s=>s.id!==id));renderShift();showToast('削除しました','success');
+}
+
+/* ---- 有給 ---- */
+function renderPaid(){
+  const staff=getStaff();
+  document.getElementById('paidTbody').innerHTML=staff.map((s,i)=>{
+    const total=s.paidLeaveTotal||0;const used=s.paidLeaveUsed||0;const rem=total-used;
+    const rate=total?Math.round(used/total*100):0;
+    return`<tr>
+      <td><div class="name-cell"><div class="av av-${s.avatarColor||AVC[i%4]}">${s.name.slice(0,1)}</div>${s.name}</div></td>
+      <td style="color:var(--g500);font-size:12px">${s.dept}</td>
+      <td style="font-weight:700">${total}日</td>
+      <td style="font-weight:700;color:var(--blue)">${used}日</td>
+      <td><span style="font-size:15px;font-weight:700;color:${rem<=2?'var(--red)':rem<=5?'var(--amber)':'var(--green)'}">${rem}日</span></td>
+      <td>
+        <div style="display:flex;align-items:center;gap:6px">
+          <div style="width:80px;height:8px;background:var(--g100);border-radius:4px;overflow:hidden"><div style="width:${rate}%;height:100%;background:${rate>=80?'var(--red)':rate>=50?'var(--amber)':'var(--blue)'}"></div></div>
+          <span style="font-size:11px;color:var(--g500)">${rate}%</span>
+        </div>
+      </td>
+      <td><button class="btn btn-secondary btn-sm" onclick="openPaidModal('${s.id}')">編集</button></td>
+    </tr>`;
+  }).join('')||'<tr><td colspan="7" style="text-align:center;padding:24px;color:var(--g400)">スタッフが登録されていません</td></tr>';
+}
+function openPaidModal(id){
+  const s=getStaff().find(x=>x.id===id);if(!s)return;
+  document.getElementById('paidModalTitle').textContent=`${s.name} の有給管理`;
+  document.getElementById('editPaidId').value=id;
+  document.getElementById('paidTotal').value=s.paidLeaveTotal||0;
+  document.getElementById('paidUsed').value=s.paidLeaveUsed||0;
+  openModal('paidModal');
+}
+function savePaid(){
+  const id=document.getElementById('editPaidId').value;
+  const list=LS.get('tr_staff')||[];const idx=list.findIndex(s=>s.id===id);
+  if(idx<0)return;
+  list[idx].paidLeaveTotal=parseInt(document.getElementById('paidTotal').value)||0;
+  list[idx].paidLeaveUsed=parseInt(document.getElementById('paidUsed').value)||0;
+  LS.set('tr_staff',list);closeModal('paidModal');renderPaid();showToast('有給情報を更新しました','success');
+}
+
+/* ---- 設定 ---- */
+function loadSettings(){
+  const s=LS.get('tr_settings')||{};
+  document.getElementById('setCompany').value=s.companyName||'';document.getElementById('setBranch').value=s.branchName||'';
+  document.getElementById('setClosing').value=s.closingDay||31;document.getElementById('setStart').value=s.workStart||'09:00';document.getElementById('setEnd').value=s.workEnd||'18:00';
+  document.getElementById('setBreakType').value=s.breakType||'time';onBreakTypeChange();
+  renderBreakTimeList(s.breakTimes||[{start:'12:00',end:'13:00'}]);
+  const durs=s.breakDurations||[{hours:6,mins:45},{hours:8,mins:60}];
+  durs.forEach((d,i)=>{const he=document.getElementById(`bd${i}_h`);const me=document.getElementById(`bd${i}_m`);if(he)he.value=d.hours;if(me)me.value=d.mins;});
+  updateBreakPreview();
+}
+function saveSettings(){
+  const s=LS.get('tr_settings')||{};
+  s.companyName=document.getElementById('setCompany').value.trim()||s.companyName;
+  s.branchName=document.getElementById('setBranch').value.trim()||s.branchName;
+  s.closingDay=parseInt(document.getElementById('setClosing').value)||31;
+  s.workStart=document.getElementById('setStart').value||s.workStart;
+  s.workEnd=document.getElementById('setEnd').value||s.workEnd;
+  LS.set('tr_settings',s);
+  document.getElementById('hdrCo').textContent=`${s.companyName}　${s.branchName}`;
+  showToast('設定を保存しました','success');
+}
+
+/* 休憩 */
+let _breakTimes=[{start:'12:00',end:'13:00'}];
+function onBreakTypeChange(){
+  const t=document.getElementById('setBreakType').value;
+  const st=t==='time'||t==='both',sd=t==='duration'||t==='both';
+  document.getElementById('breakTimeSection').style.display=st?'':'none';
+  document.getElementById('breakDivider').style.display=(st&&sd)?'':'none';
+  document.getElementById('breakDurationSection').style.display=sd?'':'none';
+  updateBreakPreview();
+}
+function renderBreakTimeList(times){
+  _breakTimes=times||[{start:'12:00',end:'13:00'}];
+  document.getElementById('breakTimeList').innerHTML=_breakTimes.map((t,i)=>{
+    const mins=t.start&&t.end?Math.max(0,diffMin(t.start,t.end)):0;
+    return`<div class="break-time-row">
+      <span style="font-size:11px;color:var(--g500);white-space:nowrap">パターン${i+1}</span>
+      <input class="form-control" type="time" value="${t.start}" id="bt${i}_s" oninput="updateBT(${i})" style="width:100px">
+      <span style="font-size:12px;color:var(--g500)">〜</span>
+      <input class="form-control" type="time" value="${t.end}" id="bt${i}_e" oninput="updateBT(${i})" style="width:100px">
+      <span style="font-size:11px;color:var(--blue);min-width:36px;font-family:monospace">${mins}分</span>
+      ${_breakTimes.length>1?`<button class="btn btn-danger btn-sm" onclick="removeBT(${i})">削除</button>`:''}
+    </div>`;
+  }).join('');
+  updateBreakPreview();
+}
+function updateBT(i){_breakTimes[i]={start:document.getElementById(`bt${i}_s`).value,end:document.getElementById(`bt${i}_e`).value};renderBreakTimeList(_breakTimes);}
+function addBreakTime(){if(_breakTimes.length>=5){showToast('最大5パターンまでです','warning');return;}_breakTimes.push({start:'15:00',end:'15:15'});renderBreakTimeList(_breakTimes);}
+function removeBT(i){_breakTimes.splice(i,1);renderBreakTimeList(_breakTimes);}
+function saveBreakSettings(){
+  const s=LS.get('tr_settings')||{};
+  s.breakType=document.getElementById('setBreakType').value;s.breakTimes=_breakTimes;
+  s.breakDurations=[{hours:parseInt(document.getElementById('bd0_h').value)||6,mins:parseInt(document.getElementById('bd0_m').value)||45},{hours:parseInt(document.getElementById('bd1_h').value)||8,mins:parseInt(document.getElementById('bd1_m').value)||60}];
+  LS.set('tr_settings',s);showToast('休憩設定を保存しました','success');updateBreakPreview();
+}
+function updateBreakPreview(){
+  const s=LS.get('tr_settings')||{};
+  s.breakType=document.getElementById('setBreakType')?.value||s.breakType||'time';s.breakTimes=_breakTimes;
+  s.breakDurations=[{hours:parseInt(document.getElementById('bd0_h')?.value)||6,mins:parseInt(document.getElementById('bd0_m')?.value)||45},{hours:parseInt(document.getElementById('bd1_h')?.value)||8,mins:parseInt(document.getElementById('bd1_m')?.value)||60}];
+  const ws=document.getElementById('setStart')?.value||s.workStart||'09:00';const we=document.getElementById('setEnd')?.value||s.workEnd||'18:00';
+  const raw=diffMin(ws,we);const b=calcBreakMin(ws,we,s);const actual=Math.max(0,raw-b);
+  const el=document.getElementById('breakPreview');
+  if(el)el.textContent=`打刻時間: ${raw}分 ／ 休憩: ${b}分 ／ 実労働: ${Math.floor(actual/60)}時間${actual%60}分`;
+}
+
+/* 部署/場所 */
+function renderDepts(){const d=LS.get('tr_depts')||[];document.getElementById('deptListEl').innerHTML=d.map((x,i)=>`<div class="list-item"><span>${x}</span><button class="btn btn-danger btn-sm" onclick="removeDept(${i})">削除</button></div>`).join('')||'<div style="color:var(--g400);font-size:13px">部署がありません</div>';}
+function addDept(){const v=document.getElementById('newDeptInput').value.trim();if(!v)return;const d=LS.get('tr_depts')||[];if(d.includes(v)){showToast('既に存在します','warning');return;}d.push(v);LS.set('tr_depts',d);document.getElementById('newDeptInput').value='';renderDepts();showToast('追加しました','success');}
+function removeDept(i){const d=LS.get('tr_depts')||[];d.splice(i,1);LS.set('tr_depts',d);renderDepts();}
+function renderLocs(){const l=LS.get('tr_locations')||[];document.getElementById('locListEl').innerHTML=l.map((x,i)=>`<div class="list-item"><span>${x}</span><button class="btn btn-danger btn-sm" onclick="removeLoc(${i})">削除</button></div>`).join('')||'<div style="color:var(--g400);font-size:13px">場所がありません</div>';}
+function addLoc(){const v=document.getElementById('newLocInput').value.trim();if(!v)return;const l=LS.get('tr_locations')||[];l.push(v);LS.set('tr_locations',l);document.getElementById('newLocInput').value='';renderLocs();showToast('追加しました','success');}
+function removeLoc(i){const l=LS.get('tr_locations')||[];l.splice(i,1);LS.set('tr_locations',l);renderLocs();}
+
+/* CSV */
+function initExpSelects(){
+  const staff=getStaff();document.getElementById('expStaff').innerHTML='<option value="">全スタッフ</option>'+staff.map(s=>`<option value="${s.id}">${s.name}</option>`).join('');
+}
+function csvExport(rows,fn){
+  const bom='\uFEFF';const c=bom+rows.map(r=>r.map(c=>`"${String(c??'').replace(/"/g,'""')}"`).join(',')).join('\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([c],{type:'text/csv;charset=utf-8;'}));a.download=fn;a.click();
+}
+const flagJa=f=>({late:'遅刻',paid:'有給休暇',special:'特別休暇',absent:'欠勤',holiday:'休日労働'})[f]||f||'';
+function expDaily(){
+  const ym=document.getElementById('expMonth').value;const sid=document.getElementById('expStaff').value;
+  let recs=getRecords().filter(r=>r.date.startsWith(ym));if(sid)recs=recs.filter(r=>r.staffId===sid);
+  recs.sort((a,b)=>a.date.localeCompare(b.date));
+  const s=LS.get('tr_settings')||{};const staff=LS.get('tr_staff')||[];
+  const rows=recs.map(r=>{const st=staff.find(x=>x.id===r.staffId);const b=calcBreakMin(r.in,r.out,s);const dur=(r.in&&r.out)?Math.max(0,diffMin(r.in,r.out)-b):'';return[r.date,r.staffId,r.staffName,st?.dept||'',r.in||'',r.out||'',b,dur,flagJa(r.flag),r.location||'',r.memo||''];});
+  csvExport([['日付','社員番号','氏名','部署','出勤','退勤','休憩(分)','実労働(分)','備考','場所','メモ'],...rows],`日次集計_${ym}.csv`);showToast('CSV出力しました','success');
+}
+function expMonthly(){
+  const ym=document.getElementById('expMonth').value;const sid=document.getElementById('expStaff').value;
+  const staff=sid?[getStaff().find(s=>s.id===sid)].filter(Boolean):getStaff();
+  const rows=staff.map(s=>{const sm=monthlySummary(s.id,ym);const rem=(s.paidLeaveTotal||0)-(s.paidLeaveUsed||0);return[s.id,s.name,s.dept,sm.days,sm.totalMin,sm.otMin,sm.late,s.paidLeaveUsed||0,rem];});
+  csvExport([['社員番号','氏名','部署','出勤日数','総労働(分)','時間外(分)','遅刻回数','有給消化日数','有給残日数'],...rows],`月次集計_${ym}.csv`);showToast('CSV出力しました','success');
+}
+function expRaw(){
+  const ym=document.getElementById('expMonth').value;const sid=document.getElementById('expStaff').value;
+  let recs=getRecords().filter(r=>r.date.startsWith(ym));if(sid)recs=recs.filter(r=>r.staffId===sid);
+  const rows=recs.map(r=>[r.id,r.staffId,r.staffName,r.date,r.in||'',r.out||'',r.location||'',flagJa(r.flag),r.memo||'']);
+  csvExport([['ID','スタッフID','氏名','日付','出勤','退勤','場所','備考','メモ'],...rows],`打刻一覧_${ym}.csv`);showToast('CSV出力しました','success');
+}
+
+/* モーダル */
+function openModal(id){document.getElementById(id).classList.add('open');}
+function closeModal(id){document.getElementById(id).classList.remove('open');}
+
+/* Toast */
+function showToast(msg,type='default'){
+  const w=document.getElementById('toastWrap');const el=document.createElement('div');el.className=`toast ${type}`;el.textContent=msg;
+  w.appendChild(el);setTimeout(()=>{el.classList.add('hide');setTimeout(()=>el.remove(),250);},3000);
+}
+
+function logout(){localStorage.removeItem('tr_session');window.location.href='index.html';}
+
+['setStart','setEnd'].forEach(id=>document.getElementById(id)?.addEventListener('change',updateBreakPreview));
+['bd0_h','bd0_m','bd1_h','bd1_m'].forEach(id=>document.getElementById(id)?.addEventListener('input',updateBreakPreview));
+
+init();
+</script>
+</body>
+</html>
