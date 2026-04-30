@@ -262,7 +262,7 @@ tbody tr:hover td{background:var(--g50)}
   </div>
   <div id="attEditSummary"></div>
   <div class="card"><div class="tbl-wrap"><table>
-    <thead><tr><th>日付</th><th>スタッフ</th><th>出勤</th><th>退勤</th><th>休憩</th><th>実労働</th><th>状態</th><th>場所</th><th>メモ</th><th>修正履歴</th><th>操作</th></tr></thead>
+    <thead><tr><th>日付</th><th>スタッフ</th><th>出勤</th><th>退勤</th><th>休憩</th><th>実労働</th><th>状態</th><th>場所</th><th>メモ</th><th>証拠</th><th>修正履歴</th><th>操作</th></tr></thead>
     <tbody id="attTbody"></tbody>
   </table></div></div>
 </div>
@@ -325,9 +325,14 @@ tbody tr:hover td{background:var(--g50)}
         <label style="font-size:12px;color:var(--g600)">スタッフ</label>
         <select id="expStaff"><option value="">全スタッフ</option></select>
       </div>
+      <div style="font-size:11px;font-weight:700;color:var(--g500);letter-spacing:.06em;text-transform:uppercase;margin-bottom:8px">標準出力</div>
       <div class="exp-row"><div class="exp-info"><h4>日次集計表</h4><p>日ごとの出退勤・休憩・実労働時間</p></div><button class="btn btn-secondary" onclick="expDaily()">CSV出力</button></div>
       <div class="exp-row"><div class="exp-info"><h4>月次集計表</h4><p>月次合計・時間外・遅刻・有給</p></div><button class="btn btn-secondary" onclick="expMonthly()">CSV出力</button></div>
       <div class="exp-row"><div class="exp-info"><h4>打刻一覧（生データ）</h4><p>全打刻データをそのまま出力</p></div><button class="btn btn-secondary" onclick="expRaw()">CSV出力</button></div>
+      <div style="border-top:1px solid var(--g100);margin:16px 0 8px"></div>
+      <div style="font-size:11px;font-weight:700;color:var(--g500);letter-spacing:.06em;text-transform:uppercase;margin-bottom:8px">給与ソフト連携</div>
+      <div class="exp-row"><div class="exp-info"><h4>freee人事労務 インポート用</h4><p>freeeの「勤怠インポート」に対応したCSV形式で出力</p></div><button class="btn btn-secondary" onclick="expFreee()">CSV出力</button></div>
+      <div class="exp-row"><div class="exp-info"><h4>マネーフォワード クラウド勤怠 インポート用</h4><p>マネーフォワードの一括インポートに対応したCSV形式</p></div><button class="btn btn-secondary" onclick="expMoneyForward()">CSV出力</button></div>
     </div>
   </div>
 </div>
@@ -629,22 +634,83 @@ function renderDeptGraph(staff,ym){
 
 /* ---- アラート ---- */
 function buildAlerts(){
-  const now=new Date();const ym=`${now.getFullYear()}-${pad(now.getMonth()+1)}`;
-  const staff=getStaff();const alerts=[];
-  const today=dateStr();const todayRecs=getRecords().filter(r=>r.date===today);
+  const now=new Date();
+  const ym=`${now.getFullYear()}-${pad(now.getMonth()+1)}`;
+  const staff=getStaff();
+  const alerts=[];
+  const today=dateStr();
+  const todayRecs=getRecords().filter(r=>r.date===today);
+  const settings=LS.get('tr_settings')||{workStart:'09:00',workEnd:'18:00'};
+  const nowH=now.getHours()*60+now.getMinutes();
+  const [ws_h,ws_m]=(settings.workStart||'09:00').split(':').map(Number);
+  const workStartMin=ws_h*60+ws_m;
 
   staff.forEach(s=>{
     const sm=monthlySummary(s.id,ym);
-    if(sm.otMin>=2400)alerts.push({type:'ot',msg:`${s.name} — 今月の残業が40時間を超えています（${Math.floor(sm.otMin/60)}h）`,level:'red'});
-    const sl=LS.get('tr_staff').find(x=>x.id===s.id)||{};
+    const sl=(LS.get('tr_staff')||[]).find(x=>x.id===s.id)||{};
+    const rec=todayRecs.find(r=>r.staffId===s.id);
+
+    // 残業40時間超（赤）
+    if(sm.otMin>=2400)
+      alerts.push({type:'ot',msg:`${s.name} — 今月の残業が40時間を超えています（${Math.floor(sm.otMin/60)}時間${sm.otMin%60}分）`,level:'red',icon:'🔴'});
+
+    // 残業30時間超の予兆（黄）
+    else if(sm.otMin>=1800)
+      alerts.push({type:'ot_warn',msg:`${s.name} — 今月の残業が30時間を超えました（${Math.floor(sm.otMin/60)}時間${sm.otMin%60}分）。36協定に注意してください`,level:'amber',icon:'🟡'});
+
+    // 今日の長時間労働予兆（就業開始から10時間以上経過・退勤なし）
+    if(rec&&rec.in&&!rec.out){
+      const [ih,im]=rec.in.split(':').map(Number);
+      const workedMin=nowH-(ih*60+im);
+      if(workedMin>=600)
+        alerts.push({type:'long',msg:`${s.name} — 今日の勤務が${Math.floor(workedMin/60)}時間を超えています（${rec.in}〜退勤打刻なし）`,level:'red',icon:'⏰'});
+    }
+
+    // 有給残0日（橙）
     const rem=(sl.paidLeaveTotal||0)-(sl.paidLeaveUsed||0);
-    if(rem===0)alerts.push({type:'paid',msg:`${s.name} — 有給残日数が0日です`,level:'amber'});
-    const r=todayRecs.find(r=>r.staffId===s.id);
-    if(!r)alerts.push({type:'punch',msg:`${s.name} — 本日の出勤打刻がありません`,level:'amber'});
+    if(rem===0)
+      alerts.push({type:'paid',msg:`${s.name} — 有給残日数が0日です`,level:'amber',icon:'🌿'});
+
+    // 有給残2日以下の警告（青）
+    else if(rem<=2)
+      alerts.push({type:'paid_warn',msg:`${s.name} — 有給残日数が残り${rem}日です`,level:'blue',icon:'🌿'});
+
+    // 打刻漏れ（就業開始時刻+1時間以内に通知）
+    if(!rec&&nowH>workStartMin+60)
+      alerts.push({type:'punch',msg:`${s.name} — 本日の出勤打刻がありません（${settings.workStart}開始）`,level:'amber',icon:'📍'});
+
+    // 退勤打刻漏れ（就業終了時刻+30分後に通知）
+    const [we_h,we_m]=(settings.workEnd||'18:00').split(':').map(Number);
+    const workEndMin=we_h*60+we_m;
+    if(rec&&rec.in&&!rec.out&&nowH>workEndMin+30)
+      alerts.push({type:'punch_out',msg:`${s.name} — 退勤打刻がありません（${settings.workEnd}終了）`,level:'red',icon:'📍'});
+
+    // 連続出勤（7日以上）
+    const recs7=getRecords().filter(r=>r.staffId===s.id&&r.in);
+    let streak=0;
+    for(let d=0;d<30;d++){
+      const dt=new Date(now);dt.setDate(dt.getDate()-d);
+      const ds=dateStr(dt);
+      if(recs7.find(r=>r.date===ds))streak++;
+      else break;
+    }
+    if(streak>=7)
+      alerts.push({type:'streak',msg:`${s.name} — ${streak}日連続出勤中です。休日取得を確認してください`,level:'amber',icon:'📅'});
+
+    // 位置情報異常（同じ日に異なるIPから打刻）
+    const todayRec=todayRecs.find(r=>r.staffId===s.id);
+    if(todayRec&&todayRec.inIp&&todayRec.outIp&&todayRec.inIp!==todayRec.outIp)
+      alerts.push({type:'ip',msg:`${s.name} — 出勤と退勤で異なるIPアドレスから打刻されています`,level:'red',icon:'🔐'});
   });
 
+  // 未処理の修正申請
   const reqs=(LS.get('tr_requests')||[]).filter(r=>r.status==='pending');
-  if(reqs.length)alerts.push({type:'req',msg:`未処理の修正申請が${reqs.length}件あります`,level:'blue'});
+  if(reqs.length)
+    alerts.push({type:'req',msg:`未処理の修正申請が${reqs.length}件あります`,level:'blue',icon:'📝'});
+
+  // アラートを重要度順にソート
+  const order={red:0,amber:1,blue:2};
+  alerts.sort((a,b)=>(order[a.level]||3)-(order[b.level]||3));
   return alerts;
 }
 
@@ -660,9 +726,31 @@ function updateBadges(){
 function renderAlerts(){
   const alerts=buildAlerts();
   const el=document.getElementById('alertList');
-  if(!alerts.length){el.innerHTML='<div class="card"><div class="card-body" style="text-align:center;padding:32px;color:var(--g400)">現在、対応が必要なアラートはありません ✓</div></div>';return;}
+  if(!alerts.length){
+    el.innerHTML='<div class="card"><div class="card-body" style="text-align:center;padding:40px;color:var(--g400)"><div style="font-size:32px;margin-bottom:10px">✅</div><div style="font-size:14px;font-weight:600">現在、対応が必要なアラートはありません</div><div style="font-size:12px;margin-top:4px">すべて正常です</div></div></div>';
+    return;
+  }
   const colors={red:'bd-red',amber:'bd-amber',blue:'bd-blue'};
-  el.innerHTML=alerts.map(a=>`<div class="card" style="margin-bottom:10px"><div class="card-body" style="display:flex;align-items:center;gap:10px"><span class="badge ${colors[a.level]||'bd-gray'}">${{ot:'残業超過',paid:'有給',punch:'打刻漏れ',req:'修正申請'}[a.type]||'注意'}</span><span style="font-size:13px">${a.msg}</span></div></div>`).join('');
+  const typeLabel={ot:'残業超過',ot_warn:'残業注意',long:'長時間労働',paid:'有給残0',paid_warn:'有給残少',punch:'出勤未打刻',punch_out:'退勤未打刻',streak:'連続出勤',ip:'打刻位置異常',req:'修正申請'};
+  const bgColor={red:'rgba(220,38,38,.04)',amber:'rgba(215,119,6,.03)',blue:'rgba(26,86,219,.03)'};
+  // サマリー
+  const redCount=alerts.filter(a=>a.level==='red').length;
+  const amberCount=alerts.filter(a=>a.level==='amber').length;
+  const blueCount=alerts.filter(a=>a.level==='blue').length;
+  el.innerHTML=`
+    <div style="display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap">
+      ${redCount?`<div style="background:var(--red-l);border:1px solid #fca5a5;border-radius:var(--r);padding:10px 16px;display:flex;align-items:center;gap:8px"><span style="font-size:20px">🔴</span><div><div style="font-size:18px;font-weight:700;color:var(--red)">${redCount}</div><div style="font-size:11px;color:var(--red)">緊急対応</div></div></div>`:''}
+      ${amberCount?`<div style="background:var(--amber-l);border:1px solid #fcd34d;border-radius:var(--r);padding:10px 16px;display:flex;align-items:center;gap:8px"><span style="font-size:20px">🟡</span><div><div style="font-size:18px;font-weight:700;color:var(--amber)">${amberCount}</div><div style="font-size:11px;color:var(--amber)">要注意</div></div></div>`:''}
+      ${blueCount?`<div style="background:var(--blue-l);border:1px solid #93c5fd;border-radius:var(--r);padding:10px 16px;display:flex;align-items:center;gap:8px"><span style="font-size:20px">🔵</span><div><div style="font-size:18px;font-weight:700;color:var(--blue)">${blueCount}</div><div style="font-size:11px;color:var(--blue)">確認事項</div></div></div>`:''}
+    </div>
+  `+alerts.map(a=>`
+    <div style="background:#fff;border:1px solid var(--g200);border-left:4px solid ${a.level==='red'?'var(--red)':a.level==='amber'?'var(--amber)':'var(--blue)'};border-radius:var(--r);padding:12px 16px;margin-bottom:8px;display:flex;align-items:center;gap:12px;box-shadow:var(--sh);background:${bgColor[a.level]||'#fff'}">
+      <span style="font-size:20px;flex-shrink:0">${a.icon||'⚠️'}</span>
+      <div style="flex:1">
+        <div style="font-size:13px;color:var(--g800)">${a.msg}</div>
+      </div>
+      <span class="badge ${colors[a.level]||'bd-gray'}" style="flex-shrink:0">${typeLabel[a.type]||'注意'}</span>
+    </div>`).join('');
 }
 
 /* ---- 勤怠テーブル ---- */
@@ -732,6 +820,12 @@ function renderAtt(){
       <td style="white-space:nowrap">
         ${editBadge?`<div title="${histTip}" style="cursor:help;margin-bottom:3px">${editBadge}</div>`:''}
         ${r.editedAt?`<div style="font-size:10px;color:var(--g400)">${r.editedAt.slice(5)}</div>`:''}
+      </td>
+      <td style="white-space:nowrap">
+        ${r.inGeo?`<div title="出勤: ${r.inGeo}" style="cursor:help"><span class="badge bd-teal" style="font-size:10px">📍出勤</span></div>`:''}
+        ${r.outGeo?`<div title="退勤: ${r.outGeo}" style="cursor:help;margin-top:2px"><span class="badge bd-blue" style="font-size:10px">📍退勤</span></div>`:''}
+        ${r.inIp?`<div style="font-size:10px;color:var(--g400);margin-top:2px">IP: ${r.inIp}</div>`:''}
+        ${(!r.inGeo&&!r.outGeo&&!r.inIp)?'<span style="color:var(--g300);font-size:11px">─</span>':''}
       </td>
       <td style="white-space:nowrap;display:flex;gap:4px">
         <button class="btn btn-secondary btn-sm" onclick="openEditPunch('${r.id}')">編集</button>
@@ -1091,6 +1185,53 @@ function expRaw(){
   let recs=getRecords().filter(r=>r.date.startsWith(ym));if(sid)recs=recs.filter(r=>r.staffId===sid);
   const rows=recs.map(r=>[r.id,r.staffId,r.staffName,r.date,r.in||'',r.out||'',r.location||'',flagJa(r.flag),r.memo||'']);
   csvExport([['ID','スタッフID','氏名','日付','出勤','退勤','場所','備考','メモ'],...rows],`打刻一覧_${ym}.csv`);showToast('CSV出力しました','success');
+}
+
+/* ---- 給与ソフト向けCSV ---- */
+function expFreee(){
+  const ym=document.getElementById('expMonth').value;
+  const sid=document.getElementById('expStaff').value;
+  const staff=sid?[getStaff().find(s=>s.id===sid)].filter(Boolean):getStaff();
+  const settings=LS.get('tr_settings')||{};
+  // freee人事労務 勤怠インポートフォーマット
+  // 必須列: 従業員番号, 日付, 出勤時刻, 退勤時刻, 休憩時間(分)
+  const rows=[];
+  staff.forEach(s=>{
+    const recs=getRecords().filter(r=>r.staffId===s.id&&r.date.startsWith(ym)&&r.in);
+    recs.sort((a,b)=>a.date.localeCompare(b.date));
+    recs.forEach(r=>{
+      const bMin=calcBreakMin(r.in,r.out,settings,r.breaks);
+      const durMin=(r.in&&r.out)?Math.max(0,diffMin(r.in,r.out)-bMin):0;
+      // freeeフォーマット: 従業員番号,姓,名,日付,出勤,退勤,休憩(h),実労働(h),備考
+      const bH=Math.round(bMin/60*100)/100;
+      const durH=Math.round(durMin/60*100)/100;
+      rows.push([s.id,s.name,'',r.date,r.in||'',r.out||'',bH,durH,flagJa(r.flag)]);
+    });
+  });
+  csvExport([['従業員番号','氏名（姓名）','氏名（名）','日付','出勤時刻','退勤時刻','休憩時間(h)','実労働時間(h)','備考'],...rows],`freee_勤怠インポート_${ym}.csv`);
+  showToast('freee用CSVを出力しました','success');
+}
+
+function expMoneyForward(){
+  const ym=document.getElementById('expMonth').value;
+  const sid=document.getElementById('expStaff').value;
+  const staff=sid?[getStaff().find(s=>s.id===sid)].filter(Boolean):getStaff();
+  const settings=LS.get('tr_settings')||{};
+  // マネーフォワードクラウド勤怠 インポートフォーマット
+  const rows=[];
+  staff.forEach(s=>{
+    const recs=getRecords().filter(r=>r.staffId===s.id&&r.date.startsWith(ym)&&r.in);
+    recs.sort((a,b)=>a.date.localeCompare(b.date));
+    recs.forEach(r=>{
+      const bMin=calcBreakMin(r.in,r.out,settings,r.breaks);
+      const durMin=(r.in&&r.out)?Math.max(0,diffMin(r.in,r.out)-bMin):0;
+      const otMin=Math.max(0,durMin-480); // 8時間超を時間外
+      // MFフォーマット: 社員番号,氏名,日付,出勤,退勤,休憩(分),実労働(分),時間外(分),備考
+      rows.push([s.id,s.name,r.date.replace(/-/g,'/'),r.in||'',r.out||'',bMin,durMin,otMin,flagJa(r.flag)]);
+    });
+  });
+  csvExport([['社員番号','氏名','日付','出勤時刻','退勤時刻','休憩時間(分)','実労働時間(分)','時間外労働時間(分)','備考'],...rows],`マネーフォワード_勤怠インポート_${ym}.csv`);
+  showToast('マネーフォワード用CSVを出力しました','success');
 }
 
 /* モーダル */

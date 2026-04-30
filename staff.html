@@ -521,6 +521,49 @@ function doPunch(){
   if(navigator.vibrate)navigator.vibrate([80,40,80]);
   setTimeout(()=>ov.classList.remove('show'),2000);
   renderSummary();
+
+  // 位置情報・IPアドレスを非同期で記録
+  recordEvidence(action);
+}
+
+async function recordEvidence(action){
+  const today=dateStr();
+  const list=LS.get('tr_records')||[];
+  const idx=list.findIndex(r=>r.staffId===sess.id&&r.date===today);
+  if(idx<0)return;
+
+  const geoKey=action==='in'?'inGeo':'outGeo';
+  const ipKey=action==='in'?'inIp':'outIp';
+  const tsKey=action==='in'?'inTs':'outTs';
+
+  // タイムスタンプ（ミリ秒）
+  list[idx][tsKey]=Date.now();
+
+  // 位置情報取得（許可されている場合のみ）
+  if(navigator.geolocation){
+    try{
+      const pos=await new Promise((res,rej)=>navigator.geolocation.getCurrentPosition(res,rej,{timeout:5000,maximumAge:0}));
+      const lat=pos.coords.latitude.toFixed(6);
+      const lng=pos.coords.longitude.toFixed(6);
+      const acc=Math.round(pos.coords.accuracy);
+      list[idx][geoKey]=`${lat},${lng}(±${acc}m)`;
+      // GoogleマップURL付きで保存
+      list[idx][geoKey+'Url']=`https://maps.google.com/?q=${lat},${lng}`;
+    }catch(e){
+      list[idx][geoKey]='取得失敗';
+    }
+  }
+
+  // IPアドレス取得（外部APIを利用）
+  try{
+    const res=await fetch('https://api.ipify.org?format=json',{signal:AbortSignal.timeout(4000)});
+    const data=await res.json();
+    list[idx][ipKey]=data.ip||'不明';
+  }catch(e){
+    list[idx][ipKey]='取得失敗';
+  }
+
+  LS.set('tr_records',list);
 }
 
 // ビュー切替
