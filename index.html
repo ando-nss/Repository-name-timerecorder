@@ -214,15 +214,15 @@ const DAYS='日月火水木金土';
 const LS={get:k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set:(k,v)=>localStorage.setItem(k,JSON.stringify(v))};
 
 const DEFAULTS={
-  settings:{companyName:'株式会社サンプル',branchName:'東京本社',closingDay:31,workStart:'09:00',workEnd:'18:00',breakType:'time',breakTimes:[{start:'12:00',end:'13:00'}],breakDurations:[{hours:6,mins:45},{hours:8,mins:60}]},
+  settings:{companyName:'株式会社サンプル',branchName:'東京本社',closingDay:31,workStart:'09:00',workEnd:'18:00',dayBoundaryHour:5,breakType:'time',breakTimes:[{start:'12:00',end:'13:00'}],breakDurations:[{hours:6,mins:45},{hours:8,mins:60}],breakBtnGlobal:false,roundingUnit:1,roundingType:'floor',paidLeaveMode:'fixed',paidLeaveFixedMonth:4,paidLeaveFixedDay:1,multipleAttendance:true,lockMonths:[]},
   depts:['システム開発部','営業部','総務部','管理部'],
   locations:['東京本社','大阪支社','名古屋支店'],
-  users:[{id:'admin',name:'管理者',role:'admin',password:'admin123',active:true}],
+  users:[{id:'admin',name:'管理者',role:'admin',password:'admin123',active:true,createdAt:'2026-01-01'}],
   staff:[
-    {id:'S001',name:'山田 太郎',yomi:'やまだ たろう',dept:'システム開発部',punchMethod:'manual',loginEnabled:true,historyEnabled:true,password:'staff001',active:true,avatarColor:'blue',paidLeaveTotal:10,paidLeaveUsed:2},
-    {id:'S002',name:'佐藤 花子',yomi:'さとう はなこ',dept:'営業部',punchMethod:'manual',loginEnabled:true,historyEnabled:true,password:'staff002',active:true,avatarColor:'teal',paidLeaveTotal:10,paidLeaveUsed:1},
-    {id:'S003',name:'鈴木 次郎',yomi:'すずき じろう',dept:'総務部',punchMethod:'manual',loginEnabled:true,historyEnabled:false,password:'staff003',active:true,avatarColor:'amber',paidLeaveTotal:10,paidLeaveUsed:0},
-    {id:'S004',name:'田中 美咲',yomi:'たなか みさき',dept:'管理部',punchMethod:'manual',loginEnabled:false,historyEnabled:false,password:'',active:true,avatarColor:'red',paidLeaveTotal:10,paidLeaveUsed:3},
+    {id:'S001',name:'山田 太郎',yomi:'やまだ たろう',dept:'システム開発部',punchMethod:'manual',loginEnabled:true,historyEnabled:true,paidViewEnabled:true,breakBtnEnabled:false,password:'staff001',status:'active',avatarColor:'blue',paidLeaveTotal:10,paidLeaveUsed:2,joinDate:'2024-04-01',deptHistory:[{dept:'システム開発部',from:'2024-04-01'}]},
+    {id:'S002',name:'佐藤 花子',yomi:'さとう はなこ',dept:'営業部',punchMethod:'manual',loginEnabled:true,historyEnabled:true,paidViewEnabled:true,breakBtnEnabled:false,password:'staff002',status:'active',avatarColor:'teal',paidLeaveTotal:10,paidLeaveUsed:1,joinDate:'2024-04-01',deptHistory:[{dept:'営業部',from:'2024-04-01'}]},
+    {id:'S003',name:'鈴木 次郎',yomi:'すずき じろう',dept:'総務部',punchMethod:'manual',loginEnabled:true,historyEnabled:false,paidViewEnabled:false,breakBtnEnabled:false,password:'staff003',status:'active',avatarColor:'amber',paidLeaveTotal:10,paidLeaveUsed:0,joinDate:'2024-04-01',deptHistory:[{dept:'総務部',from:'2024-04-01'}]},
+    {id:'S004',name:'田中 美咲',yomi:'たなか みさき',dept:'管理部',punchMethod:'manual',loginEnabled:false,historyEnabled:false,paidViewEnabled:false,breakBtnEnabled:false,password:'',status:'active',avatarColor:'red',paidLeaveTotal:10,paidLeaveUsed:3,joinDate:'2024-04-01',deptHistory:[{dept:'管理部',from:'2024-04-01'}]},
   ],
   shifts:[],
   requests:[],
@@ -277,13 +277,13 @@ function doLogin(){
   if(!id||!pass){err.textContent='IDとパスワードを入力してください';err.classList.add('show');return;}
   if(currentMode==='admin'){
     const users=LS.get('tr_users')||[];
-    const u=users.find(u=>u.id===id&&u.password===pass&&u.role==='admin'&&u.active);
+    const u=users.find(u=>u.id===id&&u.password===pass&&(u.role==='admin'||u.role==='manager')&&u.active);
     if(!u){err.textContent='IDまたはパスワードが違います';err.classList.add('show');return;}
     LS.set('tr_session',{role:'admin',id:u.id,name:u.name,ts:Date.now()});
     window.location.href='admin.html';
   } else {
     const staff=LS.get('tr_staff')||[];
-    const s=staff.find(s=>s.id===id&&s.password===pass&&s.loginEnabled&&s.active);
+    const s=staff.find(s=>s.id===id&&s.password===pass&&s.loginEnabled&&s.status==='active');
     if(!s){err.textContent='IDまたはパスワードが違います';err.classList.add('show');return;}
     LS.set('tr_session',{role:'staff',id:s.id,name:s.name,dept:s.dept,ts:Date.now()});
     window.location.href='staff.html';
@@ -306,7 +306,7 @@ let kioskStaffId='';
 function initKiosk(){
   const locs=LS.get('tr_locations')||['本社'];
   document.getElementById('kLoc').innerHTML=locs.map(l=>`<option>${l}</option>`).join('');
-  const staff=(LS.get('tr_staff')||[]).filter(s=>s.active);
+  const staff=(LS.get('tr_staff')||[]).filter(s=>s.status==='active');
   document.getElementById('kStaff').innerHTML=staff.map(s=>`<option value="${s.id}">${s.name}</option>`).join('');
   kioskStaffId=staff[0]?.id||'';
   document.getElementById('kStaff').addEventListener('change',e=>{kioskStaffId=e.target.value;loadKioskToday();});

@@ -287,6 +287,7 @@ tbody tr:hover td{background:var(--g50)}
     <div class="drawer-mi"        onclick="showView('staff');closeDrawer()"      id="dmenu-staff"><span class="drawer-mi-icon">👥</span>スタッフ管理</div>
     <div class="drawer-mi"        onclick="showView('shift');closeDrawer()"      id="dmenu-shift"><span class="drawer-mi-icon">📅</span>シフト管理</div>
     <div class="drawer-mi"        onclick="showView('paid');closeDrawer()"       id="dmenu-paid"><span class="drawer-mi-icon">🌿</span>有給管理</div>
+    <div class="drawer-mi"        onclick="showView('lock');closeDrawer()"       id="dmenu-lock"><span class="drawer-mi-icon">🔒</span>月次締め</div>
     <div class="drawer-mi"        onclick="showView('export');closeDrawer()"     id="dmenu-export"><span class="drawer-mi-icon">📤</span>データ出力</div>
     <div class="drawer-mi"        onclick="showView('settings');closeDrawer()"   id="dmenu-settings"><span class="drawer-mi-icon">⚙️</span>設定</div>
   </div>
@@ -311,6 +312,7 @@ tbody tr:hover td{background:var(--g50)}
     <div class="mi"        onclick="showView('staff')"      id="menu-staff"><span class="mi-icon">👥</span>スタッフ</div>
     <div class="mi"        onclick="showView('shift')"      id="menu-shift"><span class="mi-icon">📅</span>シフト管理</div>
     <div class="mi"        onclick="showView('paid')"       id="menu-paid"><span class="mi-icon">🌿</span>有給管理</div>
+    <div class="mi"        onclick="showView('lock')"       id="menu-lock"><span class="mi-icon">🔒</span>月次締め</div>
     <div class="mi"        onclick="showView('export')"     id="menu-export"><span class="mi-icon">📤</span>データ出力</div>
     <div class="mi"        onclick="showView('settings')"   id="menu-settings"><span class="mi-icon">⚙️</span>設定</div>
   </div>
@@ -376,12 +378,15 @@ tbody tr:hover td{background:var(--g50)}
   <div class="filter-bar">
     <input type="text" placeholder="名前・番号で検索" id="staffSearch" oninput="renderStaff()">
     <select id="deptFilter" onchange="renderStaff()"><option value="">すべての部署</option></select>
+    <label style="display:flex;align-items:center;gap:5px;font-size:12px;color:var(--g600);cursor:pointer;white-space:nowrap">
+      <input type="checkbox" id="showRetired" onchange="renderStaff()" style="accent-color:var(--blue)">退職者も表示
+    </label>
     <div class="spacer"></div>
     <button class="btn btn-primary" onclick="openStaffModal()">＋ スタッフ追加</button>
   </div>
   <div class="card">
     <div class="staff-tbl-wrap tbl-wrap"><table>
-      <thead><tr><th>社員番号</th><th>氏名</th><th>部署</th><th>打刻方法</th><th>権限</th><th>有給残</th><th>操作</th></tr></thead>
+      <thead><tr><th>社員番号</th><th>氏名</th><th>部署</th><th>打刻方法</th><th>権限</th><th>有給残</th><th>状態</th><th>操作</th></tr></thead>
       <tbody id="staffTbody"></tbody>
     </table></div>
     <div class="staff-card-list" id="staffCardList"></div>
@@ -411,6 +416,23 @@ tbody tr:hover td{background:var(--g50)}
   </table></div></div>
 </div>
 
+<!-- 月次締め -->
+<div class="view" id="view-lock">
+  <div class="page-title"><h2>月次締め処理</h2><p>締め確定した月は打刻・修正ができなくなります</p></div>
+  <div class="card" style="margin-bottom:14px">
+    <div class="card-head"><h3>締め処理の方法</h3></div>
+    <div class="card-body">
+      <div style="font-size:13px;color:var(--g600);line-height:1.8;margin-bottom:16px">
+        ① 月次集計を確認する<br>
+        ② 問題なければ「締め確定」ボタンを押す<br>
+        ③ 確定後はスタッフの打刻・管理者の修正が一切できなくなります<br>
+        ④ 解除する場合は「締め解除」ボタンを押す（給与計算前に限り推奨）
+      </div>
+      <div id="lockMonthList"></div>
+    </div>
+  </div>
+</div>
+
 <!-- データ出力 -->
 <div class="view" id="view-export">
   <div class="page-title"><h2>データ出力</h2></div>
@@ -430,6 +452,10 @@ tbody tr:hover td{background:var(--g50)}
       <div style="font-size:11px;font-weight:700;color:var(--g500);letter-spacing:.06em;text-transform:uppercase;margin-bottom:8px">給与ソフト連携</div>
       <div class="exp-row"><div class="exp-info"><h4>freee人事労務 インポート用</h4><p>freeeの「勤怠インポート」に対応したCSV形式で出力</p></div><button class="btn btn-secondary" onclick="expFreee()">CSV出力</button></div>
       <div class="exp-row"><div class="exp-info"><h4>マネーフォワード クラウド勤怠 インポート用</h4><p>マネーフォワードの一括インポートに対応したCSV形式</p></div><button class="btn btn-secondary" onclick="expMoneyForward()">CSV出力</button></div>
+      <div style="border-top:1px solid var(--g100);margin:16px 0 8px"></div>
+      <div style="font-size:11px;font-weight:700;color:var(--g500);letter-spacing:.06em;text-transform:uppercase;margin-bottom:8px">バックアップ</div>
+      <div class="exp-row"><div class="exp-info"><h4>全データをバックアップ（JSON）</h4><p>スタッフ・打刻記録・設定を全てJSONファイルで保存。ブラウザ移行時の引き継ぎに使用</p></div><button class="btn btn-secondary" onclick="backupAllData()">バックアップ</button></div>
+      <div class="exp-row"><div class="exp-info"><h4>バックアップから復元</h4><p>保存したJSONファイルからデータを復元</p></div><div><input type="file" id="restoreFile" accept=".json" style="display:none" onchange="restoreAllData(event)"><button class="btn btn-secondary" onclick="document.getElementById('restoreFile').click()">ファイルを選択</button></div></div>
     </div>
   </div>
 </div>
@@ -500,6 +526,66 @@ tbody tr:hover td{background:var(--g50)}
       <div class="flex gap8 items-center"><input class="form-control" id="newLocInput" placeholder="新しい打刻場所" style="max-width:180px"><button class="btn btn-primary btn-sm" onclick="addLoc()">追加</button></div>
     </div>
   </div>
+
+  <div class="card">
+    <div class="card-head"><h3>管理者アカウント</h3><button class="btn btn-primary btn-sm" onclick="openAdminModal()">＋ 追加</button></div>
+    <div class="card-body">
+      <div id="adminListEl"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h3>詳細設定</h3></div>
+    <div class="card-body">
+      <div class="form-grid2">
+        <div class="form-group">
+          <label class="form-label">翌日切れ目の時刻（夜勤対応）</label>
+          <input class="form-control" id="setDayBoundary" type="number" min="0" max="12" value="5">
+          <div style="font-size:10px;color:var(--g400);margin-top:2px">この時刻までを前日扱い（例:5=翌5時まで）</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">端数処理単位（分）</label>
+          <select class="form-control" id="setRoundingUnit">
+            <option value="1">なし</option><option value="5">5分</option>
+            <option value="10">10分</option><option value="15">15分</option><option value="30">30分</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">端数処理方法</label>
+          <select class="form-control" id="setRoundingType">
+            <option value="floor">切り捨て</option><option value="round">四捨五入</option><option value="ceil">切り上げ</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">1日複数回の出退勤</label>
+          <select class="form-control" id="setMultiAtt">
+            <option value="true">許可する</option><option value="false">許可しない（1回のみ）</option>
+          </select>
+        </div>
+      </div>
+      <div style="margin-top:4px;padding-top:12px;border-top:1px solid var(--g100)">
+        <div style="font-size:12px;font-weight:700;color:var(--g700);margin-bottom:8px">有給自動付与</div>
+        <div class="form-grid2">
+          <div class="form-group">
+            <label class="form-label">付与方式</label>
+            <select class="form-control" id="setPaidMode" onchange="onPaidModeChange()">
+              <option value="fixed">一定日付付与（例: 毎年4月1日）</option>
+              <option value="auto">入社日から自動計算（法定基準）</option>
+              <option value="both">両方使用</option>
+            </select>
+          </div>
+          <div class="form-group" id="paidFixedGroup">
+            <label class="form-label">付与月日</label>
+            <div style="display:flex;gap:6px;align-items:center">
+              <input class="form-control" id="setPaidMonth" type="number" min="1" max="12" style="width:64px"> 月
+              <input class="form-control" id="setPaidDay"   type="number" min="1" max="31" style="width:64px"> 日
+            </div>
+          </div>
+        </div>
+      </div>
+      <div style="margin-top:12px"><button class="btn btn-primary" onclick="saveDetailSettings()">詳細設定を保存</button></div>
+    </div>
+  </div>
 </div>
 
 </main>
@@ -519,6 +605,7 @@ tbody tr:hover td{background:var(--g50)}
     <div class="form-group"><label class="form-label">パスワード</label><input class="form-control" id="fPass" type="password"></div>
     <div class="form-group"><label class="form-label">有給付与日数</label><input class="form-control" id="fPaidTotal" type="number" min="0" max="40" value="10"></div>
     <div class="form-group"><label class="form-label">有給消化済み</label><input class="form-control" id="fPaidUsed" type="number" min="0" max="40" value="0"></div>
+    <div class="form-group" style="grid-column:span 2"><label class="form-label">入社日</label><input class="form-control" id="fJoinDate" type="date"></div>
   </div>
   <div style="background:var(--g50);border-radius:var(--rs);padding:10px;margin-top:4px">
     <div class="toggle-row"><div><div class="toggle-lbl">打刻ログイン許可</div><div class="toggle-sub">自分でログインして打刻</div></div><input type="checkbox" id="fLogin"></div>
@@ -613,6 +700,23 @@ tbody tr:hover td{background:var(--g50)}
 </div>
 </div>
 
+<!-- 管理者アカウントモーダル -->
+<div class="modal-bg" id="adminModal">
+<div class="modal">
+  <div class="modal-title">管理者アカウント追加</div>
+  <div class="form-group"><label class="form-label">ログインID *</label><input class="form-control" id="aId" placeholder="manager01"></div>
+  <div class="form-group"><label class="form-label">表示名 *</label><input class="form-control" id="aName" placeholder="総務担当 田中"></div>
+  <div class="form-group"><label class="form-label">パスワード *</label><input class="form-control" id="aPass" type="password" placeholder="8文字以上推奨"></div>
+  <div class="form-group"><label class="form-label">権限</label>
+    <select class="form-control" id="aRole">
+      <option value="admin">管理者（全機能）</option>
+      <option value="manager">マネージャー（閲覧・打刻訂正のみ）</option>
+    </select>
+  </div>
+  <div class="modal-footer"><button class="btn btn-secondary" onclick="closeModal('adminModal')">キャンセル</button><button class="btn btn-primary" onclick="saveAdmin()">追加</button></div>
+</div>
+</div>
+
 <div class="toast-wrap" id="toastWrap"></div>
 
 <script>
@@ -665,15 +769,58 @@ function calcBreakMin(inT,outT,s,breaks){
 }
 
 function monthlySummary(staffId,ym){
-  const recs=getRecords().filter(r=>r.staffId===staffId&&r.date.startsWith(ym)&&r.in&&r.out);
+  const allRecs=getRecords().filter(r=>r.staffId===staffId&&r.date.startsWith(ym)&&r.in&&r.out);
   const s=LS.get('tr_settings')||{workStart:'09:00',workEnd:'18:00'};
   const stdMin=diffMin(s.workStart,s.workEnd)-calcBreakMin(s.workStart,s.workEnd,s);
+  // 日付ごとにグループ化して集計
+  const byDate={};
+  allRecs.forEach(r=>{if(!byDate[r.date])byDate[r.date]={recs:[],flag:r.flag};byDate[r.date].recs.push(r);});
   let days=0,totalMin=0,otMin=0,late=0,paid=0;
-  recs.forEach(r=>{days++;const b=calcBreakMin(r.in,r.out,s,r.breaks);const m=Math.max(0,diffMin(r.in,r.out)-b);totalMin+=m;if(m>stdMin)otMin+=m-stdMin;if(r.flag==='late')late++;if(r.flag==='paid')paid++;});
+  Object.entries(byDate).forEach(([date,g])=>{
+    days++;
+    let dayMin=0;
+    g.recs.forEach(r=>{
+      const b=calcBreakMin(r.in,r.out,s,r.breaks);
+      const raw=calcWorkMin(r.in,r.out,s); // 日跨ぎ対応
+      dayMin+=Math.max(0,raw-b);
+    });
+    // 端数処理
+    dayMin=applyRounding(dayMin,s);
+    totalMin+=dayMin;
+    if(dayMin>stdMin)otMin+=dayMin-stdMin;
+    if(g.flag==='late')late++;
+    if(g.flag==='paid')paid++;
+  });
   return{days,totalMin,otMin,late,paid};
 }
 
-function getStaff(){return(LS.get('tr_staff')||[]).filter(s=>s.active);}
+// 日跨ぎを考慮した実労働分計算
+function calcWorkMin(inT,outT,s){
+  if(!inT||!outT)return 0;
+  const[ih,im]=inT.split(':').map(Number);
+  const[oh,om]=outT.split(':').map(Number);
+  const inMin=ih*60+im;let outMin=oh*60+om;
+  const boundary=(s.dayBoundaryHour||5)*60;
+  // 退勤が出勤より小さい場合=日跨ぎ
+  if(outMin+boundary<inMin)outMin+=24*60;
+  return Math.max(0,outMin-inMin);
+}
+
+// 端数処理
+function applyRounding(mins,s){
+  const unit=s.roundingUnit||1;
+  if(unit<=1)return mins;
+  const type=s.roundingType||'floor';
+  if(type==='floor')return Math.floor(mins/unit)*unit;
+  if(type==='ceil') return Math.ceil(mins/unit)*unit;
+  return Math.round(mins/unit)*unit;
+}
+
+function getStaff(includeRetired=false){
+  const all=LS.get('tr_staff')||[];
+  if(includeRetired)return all;
+  return all.filter(s=>s.status==='active'||(!s.status&&s.active));
+}
 function getRecords(){return LS.get('tr_records')||[];}
 
 function init(){
@@ -695,7 +842,7 @@ function showView(v){
   const dmi=document.getElementById('dmenu-'+v);if(dmi)dmi.classList.add('active');
   // ボトムナビ
   const bni=document.getElementById('bnav-'+v);if(bni)bni.classList.add('active');
-  const map={attendance:()=>{initAttSelects();renderAtt();},requests:renderRequests,staff:renderStaff,shift:()=>{initShiftMonth();renderShift();},paid:renderPaid,export:initExpSelects,alerts:renderAlerts};
+  const map={attendance:()=>{initAttSelects();renderAtt();},requests:renderRequests,staff:renderStaff,shift:()=>{initShiftMonth();renderShift();},paid:renderPaid,export:initExpSelects,alerts:renderAlerts,lock:renderLockMonths};
   if(map[v])map[v]();
 }
 
@@ -951,6 +1098,8 @@ function renderAtt(){
     const bMin=calcBreakMin(r.in,r.out,s,r.breaks);
     const dur=(r.in&&r.out)?minToHM(Math.max(0,diffMin(r.in,r.out)-bMin)):'─';
     const badge=r.flag?`<span class="badge ${FCLASS[r.flag]||''}">${FLAG[r.flag]||r.flag}</span>`:'─';
+    const lockMonths=(LS.get('tr_settings')||{}).lockMonths||[];
+    const isLocked=lockMonths.includes(r.date.slice(0,7));
     const isEdited=r.editCount>0||r.isManual||r.editedBy==='admin(approved)';
     const editCount=r.editCount||0;
     const rowBg=isEdited?(editCount>=3?'background:rgba(220,38,38,.04)':editCount>=1?'background:rgba(215,119,6,.03)':'background:rgba(26,86,219,.03)'):'';
@@ -991,8 +1140,10 @@ function renderAtt(){
         ${(!r.inGeo&&!r.outGeo&&!r.inIp)?'<span style="color:var(--g300);font-size:11px">─</span>':''}
       </td>
       <td style="white-space:nowrap;display:flex;gap:4px">
-        <button class="btn btn-secondary btn-sm" onclick="openEditPunch('${r.id}')">編集</button>
-        <button class="btn btn-danger btn-sm" onclick="delRec('${r.id}')">削除</button>
+        ${isLocked
+          ?'<span style="font-size:11px;color:var(--g400)">🔒締め済み</span>'
+          :`<button class="btn btn-secondary btn-sm" onclick="openEditPunch('${r.id}')">編集</button>
+           <button class="btn btn-danger btn-sm" onclick="delRec('${r.id}')">削除</button>`}
       </td>
     </tr>`;
   }).join('')||'<tr><td colspan="11" style="text-align:center;padding:24px;color:var(--g400)">打刻データがありません</td></tr>';
@@ -1043,7 +1194,8 @@ function renderStaff(){
   dfEl.innerHTML='<option value="">すべての部署</option>'+depts.map(d=>`<option value="${d}">${d}</option>`).join('');
   dfEl.value=prev;
 
-  let staff=getStaff().filter(s=>{
+  const showRetired=document.getElementById('showRetired')?.checked||false;
+  let staff=getStaff(showRetired).filter(s=>{
     const mq=!q||s.name.toLowerCase().includes(q)||s.id.toLowerCase().includes(q)||(s.yomi||'').includes(q);
     const md=!dept||s.dept===dept;
     return mq&&md;
@@ -1060,12 +1212,16 @@ function renderStaff(){
       <td><span class="badge bd-blue">${ml[s.punchMethod]||s.punchMethod}</span></td>
       <td>${s.loginEnabled?'<span class="badge bd-teal">打刻ログイン</span>':''}${s.historyEnabled?'<span class="badge bd-gray">履歴閲覧</span>':''}</td>
       <td><span style="font-size:13px;font-weight:700;color:${rem<=2?'var(--red)':rem<=5?'var(--amber)':'inherit'}">${rem}</span><span style="font-size:11px;color:var(--g400)"> / ${s.paidLeaveTotal||0}日</span></td>
+      <td>${s.status==='retired'?'<span class="badge bd-gray">退職</span>':'<span class="badge bd-green">在籍</span>'}</td>
       <td style="white-space:nowrap;display:flex;gap:4px">
         <button class="btn btn-secondary btn-sm" onclick="openStaffModal('${s.id}')">編集</button>
+        ${s.status==='retired'
+          ?`<button class="btn btn-success btn-sm" onclick="reinstateStaff('${s.id}')">復職</button>`
+          :`<button class="btn btn-secondary btn-sm" onclick="retireStaff('${s.id}')">退職</button>`}
         <button class="btn btn-danger btn-sm" onclick="delStaff('${s.id}')">削除</button>
       </td>
     </tr>`;
-  }).join('')||'<tr><td colspan="7" style="text-align:center;padding:24px;color:var(--g400)">該当するスタッフがいません</td></tr>';
+  }).join('')||'<tr><td colspan="8" style="text-align:center;padding:24px;color:var(--g400)">該当するスタッフがいません</td></tr>';
 
   // カード（スマホ用）
   const cardEl=document.getElementById('staffCardList');
@@ -1109,7 +1265,9 @@ function renderStaff(){
           </div>
           <div class="staff-card-actions">
             <button class="btn btn-secondary btn-sm" onclick="openStaffModal('${s.id}')">✏️ 編集</button>
-            <button class="btn btn-danger btn-sm" onclick="delStaff('${s.id}')">🗑 削除</button>
+            ${s.status==='retired'
+              ?`<button class="btn btn-success btn-sm" onclick="reinstateStaff('${s.id}')">復職</button>`
+              :`<button class="btn btn-secondary btn-sm" onclick="retireStaff('${s.id}')">退職処理</button>`}
           </div>
         </div>`;
       }).join('');
@@ -1127,7 +1285,7 @@ function openStaffModal(id){
     document.getElementById('fId').value=s.id;
     document.getElementById('fIdDisplay').textContent=s.id;
     document.getElementById('fName').value=s.name;document.getElementById('fYomi').value=s.yomi||'';
-    document.getElementById('fDept').value=s.dept;document.getElementById('fPunch').value=s.punchMethod||'manual';
+    document.getElementById('fDept').value=s.dept;document.getElementById('fPunch').value=s.punchMethod||'manual';if(document.getElementById('fJoinDate'))document.getElementById('fJoinDate').value=s.joinDate||'';
     document.getElementById('fLogin').checked=!!s.loginEnabled;document.getElementById('fHist').checked=!!s.historyEnabled;document.getElementById('fPaidView').checked=!!s.paidViewEnabled;document.getElementById('fBreakBtn').checked=!!s.breakBtnEnabled;
     document.getElementById('fPass').value='';document.getElementById('fPass').placeholder='変更する場合のみ';
     document.getElementById('fPaidTotal').value=s.paidLeaveTotal||10;
@@ -1158,17 +1316,55 @@ function saveStaff(){
   const editId=document.getElementById('editStaffId').value;
   const id=document.getElementById('fId').value.trim();const name=document.getElementById('fName').value.trim();
   if(!id||!name){showToast('社員番号と氏名は必須です','error');return;}
-  const data={id,name,yomi:document.getElementById('fYomi').value.trim(),dept:document.getElementById('fDept').value,punchMethod:document.getElementById('fPunch').value,loginEnabled:document.getElementById('fLogin').checked,historyEnabled:document.getElementById('fHist').checked,paidViewEnabled:document.getElementById('fPaidView').checked,breakBtnEnabled:document.getElementById('fBreakBtn').checked,active:true,avatarColor:AVC[getStaff().length%4],paidLeaveTotal:parseInt(document.getElementById('fPaidTotal').value)||10,paidLeaveUsed:parseInt(document.getElementById('fPaidUsed').value)||0};
+  const newDept=document.getElementById('fDept').value;
+  const joinDate=document.getElementById('fJoinDate')?.value||'';
+  const data={id,name,yomi:document.getElementById('fYomi').value.trim(),dept:newDept,punchMethod:document.getElementById('fPunch').value,loginEnabled:document.getElementById('fLogin').checked,historyEnabled:document.getElementById('fHist').checked,paidViewEnabled:document.getElementById('fPaidView').checked,breakBtnEnabled:document.getElementById('fBreakBtn').checked,status:'active',avatarColor:AVC[getStaff().length%4],paidLeaveTotal:parseInt(document.getElementById('fPaidTotal').value)||10,paidLeaveUsed:parseInt(document.getElementById('fPaidUsed').value)||0,joinDate};
   const pass=document.getElementById('fPass').value;if(pass)data.password=pass;
   let list=LS.get('tr_staff')||[];
-  if(editId){const idx=list.findIndex(s=>s.id===editId);if(idx>=0)list[idx]={...list[idx],...data};}
-  else{if(list.find(s=>s.id===id)){showToast('この社員番号は既に使われています','error');return;}list.push(data);}
+  if(editId){
+    const idx=list.findIndex(s=>s.id===editId);
+    if(idx>=0){
+      // 部署変更時は異動履歴を追加
+      const prev=list[idx];
+      let deptHistory=prev.deptHistory||[{dept:prev.dept,from:prev.joinDate||''}];
+      if(newDept!==prev.dept){
+        deptHistory.push({dept:newDept,from:dateStr()});
+      }
+      list[idx]={...prev,...data,deptHistory};
+    }
+  } else{
+    if(list.find(s=>s.id===id)){showToast('この社員番号は既に使われています','error');return;}
+    data.deptHistory=[{dept:newDept,from:joinDate||dateStr()}];
+    list.push(data);
+  }
   LS.set('tr_staff',list);closeModal('staffModal');renderStaff();renderDashboard();showToast(editId?'更新しました':'スタッフを登録しました','success');
 }
 
+function retireStaff(id){
+  const s=getStaff().find(x=>x.id===id);if(!s)return;
+  if(!confirm(`「${s.name}」を退職処理しますか？\n打刻履歴はそのまま保持されます。`))return;
+  const today=dateStr();
+  const list=LS.get('tr_staff')||[];
+  const idx=list.findIndex(x=>x.id===id);
+  if(idx>=0){
+    list[idx].status='retired';list[idx].retiredAt=today;
+    list[idx].loginEnabled=false; // ログイン不可に
+  }
+  LS.set('tr_staff',list);renderStaff();renderDashboard();
+  showToast(`${s.name}を退職処理しました。打刻履歴は保持されています`,'success');
+}
+
+function reinstateStaff(id){
+  const list=LS.get('tr_staff')||[];
+  const idx=list.findIndex(s=>s.id===id);if(idx<0)return;
+  list[idx].status='active';list[idx].retiredAt=null;
+  LS.set('tr_staff',list);renderStaff();renderDashboard();showToast('復職処理しました','success');
+}
+
 function delStaff(id){
-  if(!confirm('このスタッフを削除しますか？'))return;
-  const list=(LS.get('tr_staff')||[]).map(s=>s.id===id?{...s,active:false}:s);
+  const s=(LS.get('tr_staff')||[]).find(x=>x.id===id);
+  if(!confirm(`「${s?.name}」を完全に削除しますか？\n⚠️ 打刻記録も含め全データが失われます。\n退職処理の場合は「退職」ボタンを使ってください。`))return;
+  const list=(LS.get('tr_staff')||[]).filter(x=>x.id!==id);
   LS.set('tr_staff',list);renderStaff();renderDashboard();showToast('削除しました','success');
 }
 
@@ -1585,6 +1781,37 @@ function expMoneyForward(){
   showToast('マネーフォワード用CSVを出力しました','success');
 }
 
+/* ---- バックアップ・復元 ---- */
+function backupAllData(){
+  const keys=['tr_settings','tr_depts','tr_locations','tr_users','tr_staff','tr_records','tr_shifts','tr_requests'];
+  const backup={version:'1.0',exportedAt:new Date().toISOString(),data:{}};
+  keys.forEach(k=>{backup.data[k]=LS.get(k);});
+  const json=JSON.stringify(backup,null,2);
+  const blob=new Blob([json],{type:'application/json'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download=`timerecorder_backup_${dateStr()}.json`;
+  a.click();URL.revokeObjectURL(a.href);
+  showToast('バックアップを保存しました','success');
+}
+
+function restoreAllData(e){
+  const file=e.target.files[0];if(!file)return;
+  if(!confirm('現在のデータを全て上書きしますか？\nこの操作は取り消せません。'))return;
+  const reader=new FileReader();
+  reader.onload=ev=>{
+    try{
+      const backup=JSON.parse(ev.target.result);
+      if(!backup.data)throw new Error('不正なファイル形式です');
+      Object.entries(backup.data).forEach(([k,v])=>{if(v!==null&&v!==undefined)LS.set(k,v);});
+      showToast('復元しました。ページを再読み込みします','success');
+      setTimeout(()=>location.reload(),1500);
+    }catch(err){showToast('復元に失敗しました: '+err.message,'error');}
+  };
+  reader.readAsText(file);
+  e.target.value='';
+}
+
 /* モーダル */
 function openModal(id){document.getElementById(id).classList.add('open');}
 function closeModal(id){document.getElementById(id).classList.remove('open');}
@@ -1593,6 +1820,174 @@ function closeModal(id){document.getElementById(id).classList.remove('open');}
 function showToast(msg,type='default'){
   const w=document.getElementById('toastWrap');const el=document.createElement('div');el.className=`toast ${type}`;el.textContent=msg;
   w.appendChild(el);setTimeout(()=>{el.classList.add('hide');setTimeout(()=>el.remove(),250);},3000);
+}
+
+/* ---- 月次締め処理 ---- */
+function renderLockMonths(){
+  const settings=LS.get('tr_settings')||{};
+  const locks=settings.lockMonths||[];
+  const now=new Date();
+  const el=document.getElementById('lockMonthList');
+  if(!el)return;
+  // 直近6ヶ月を表示
+  const months=[];
+  for(let i=5;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth()-i,1);months.push(`${d.getFullYear()}-${pad(d.getMonth()+1)}`);}
+  el.innerHTML=months.map(ym=>{
+    const isLocked=locks.includes(ym);
+    const [y,m]=ym.split('-');
+    const sm=monthlySummary_all(ym);
+    return`<div style="display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--g200);border-radius:var(--r);margin-bottom:8px;background:${isLocked?'var(--green-l)':'#fff'}">
+      <div style="flex:1">
+        <div style="font-size:14px;font-weight:700">${y}年${parseInt(m)}月</div>
+        <div style="font-size:12px;color:var(--g500);margin-top:2px">出勤: ${sm.days}日 ／ 総労働: ${minToHM(sm.totalMin)} ／ 時間外: ${minToHM(sm.otMin)}</div>
+      </div>
+      ${isLocked
+        ?`<span class="badge bd-green">締め確定済み</span><button class="btn btn-secondary btn-sm" onclick="unlockMonth('${ym}')">解除</button>`
+        :`<button class="btn btn-primary btn-sm" onclick="lockMonth('${ym}')">締め確定</button>`}
+    </div>`;
+  }).join('');
+}
+
+function monthlySummary_all(ym){
+  const staff=getStaff();
+  let days=0,totalMin=0,otMin=0;
+  staff.forEach(s=>{const sm=monthlySummary(s.id,ym);days+=sm.days;totalMin+=sm.totalMin;otMin+=sm.otMin;});
+  return{days,totalMin,otMin};
+}
+
+function lockMonth(ym){
+  if(!confirm(`${ym}を締め確定しますか？\n確定後は打刻・修正ができなくなります。`))return;
+  const s=LS.get('tr_settings')||{};
+  const locks=s.lockMonths||[];
+  if(!locks.includes(ym))locks.push(ym);
+  s.lockMonths=locks;LS.set('tr_settings',s);
+  renderLockMonths();showToast(`${ym}の締めを確定しました`,'success');
+}
+
+function unlockMonth(ym){
+  if(!confirm(`${ym}の締めを解除しますか？`))return;
+  const s=LS.get('tr_settings')||{};
+  s.lockMonths=(s.lockMonths||[]).filter(m=>m!==ym);
+  LS.set('tr_settings',s);renderLockMonths();showToast('締めを解除しました','warning');
+}
+
+/* ---- 複数管理者 ---- */
+function renderAdminList(){
+  const users=LS.get('tr_users')||[];
+  const el=document.getElementById('adminListEl');if(!el)return;
+  el.innerHTML=users.map((u,i)=>`
+    <div class="list-item">
+      <div style="flex:1">
+        <div style="font-size:13px;font-weight:600">${u.name} <span style="font-size:11px;font-family:monospace;color:var(--g500)">(${u.id})</span></div>
+        <div style="font-size:11px;color:var(--g400)">${u.role==='admin'?'管理者（全機能）':'マネージャー（閲覧・訂正）'}</div>
+      </div>
+      ${u.id!=='admin'?`<button class="btn btn-danger btn-sm" onclick="delAdmin('${u.id}')">削除</button>`:'<span style="font-size:11px;color:var(--g400)">削除不可</span>'}
+    </div>`).join('')||'<div style="color:var(--g400);font-size:13px">管理者がいません</div>';
+}
+
+function openAdminModal(){openModal('adminModal');document.getElementById('aId').value='';document.getElementById('aName').value='';document.getElementById('aPass').value='';}
+
+function saveAdmin(){
+  const id=document.getElementById('aId').value.trim();
+  const name=document.getElementById('aName').value.trim();
+  const pass=document.getElementById('aPass').value;
+  const role=document.getElementById('aRole').value;
+  if(!id||!name||!pass){showToast('全項目を入力してください','error');return;}
+  const users=LS.get('tr_users')||[];
+  if(users.find(u=>u.id===id)){showToast('このIDは既に使われています','error');return;}
+  users.push({id,name,role,password:pass,active:true,createdAt:dateStr()});
+  LS.set('tr_users',users);closeModal('adminModal');renderAdminList();showToast('管理者を追加しました','success');
+}
+
+function delAdmin(id){
+  if(!confirm('この管理者アカウントを削除しますか？'))return;
+  LS.set('tr_users',(LS.get('tr_users')||[]).filter(u=>u.id!==id));
+  renderAdminList();showToast('削除しました','success');
+}
+
+/* ---- 詳細設定 ---- */
+function loadDetailSettings(){
+  const s=LS.get('tr_settings')||{};
+  const el=id=>document.getElementById(id);
+  if(el('setDayBoundary'))el('setDayBoundary').value=s.dayBoundaryHour??5;
+  if(el('setRoundingUnit'))el('setRoundingUnit').value=s.roundingUnit||1;
+  if(el('setRoundingType'))el('setRoundingType').value=s.roundingType||'floor';
+  if(el('setMultiAtt'))el('setMultiAtt').value=s.multipleAttendance===false?'false':'true';
+  if(el('setPaidMode')){el('setPaidMode').value=s.paidLeaveMode||'fixed';onPaidModeChange();}
+  if(el('setPaidMonth'))el('setPaidMonth').value=s.paidLeaveFixedMonth||4;
+  if(el('setPaidDay'))el('setPaidDay').value=s.paidLeaveFixedDay||1;
+}
+
+function onPaidModeChange(){
+  const mode=document.getElementById('setPaidMode')?.value||'fixed';
+  const fg=document.getElementById('paidFixedGroup');
+  if(fg)fg.style.display=(mode==='auto')?'none':'';
+}
+
+function saveDetailSettings(){
+  const s=LS.get('tr_settings')||{};
+  const el=id=>document.getElementById(id);
+  s.dayBoundaryHour=parseInt(el('setDayBoundary')?.value)||5;
+  s.roundingUnit=parseInt(el('setRoundingUnit')?.value)||1;
+  s.roundingType=el('setRoundingType')?.value||'floor';
+  s.multipleAttendance=el('setMultiAtt')?.value!=='false';
+  s.paidLeaveMode=el('setPaidMode')?.value||'fixed';
+  s.paidLeaveFixedMonth=parseInt(el('setPaidMonth')?.value)||4;
+  s.paidLeaveFixedDay=parseInt(el('setPaidDay')?.value)||1;
+  LS.set('tr_settings',s);showToast('詳細設定を保存しました','success');
+}
+
+/* ---- 有給自動付与チェック ---- */
+function checkAutoGrantPaidLeave(){
+  const s=LS.get('tr_settings')||{};
+  const mode=s.paidLeaveMode||'fixed';
+  const today=dateStr();const now=new Date();
+  const list=LS.get('tr_staff')||[];
+  let granted=0;
+
+  list.forEach((stf,i)=>{
+    if(stf.status!=='active')return;
+    if(mode==='fixed'||mode==='both'){
+      // 一定日付付与: 今日が付与日かチェック
+      const grantDate=`${now.getFullYear()}-${pad(s.paidLeaveFixedMonth||4)}-${pad(s.paidLeaveFixedDay||1)}`;
+      if(today===grantDate&&stf.lastGrantDate!==today){
+        const grant=calcLegalPaidLeave(stf.joinDate);
+        list[i].paidLeaveTotal=(stf.paidLeaveTotal||0)+grant;
+        list[i].lastGrantDate=today;granted++;
+      }
+    }
+    if(mode==='auto'||mode==='both'){
+      // 入社日から自動計算
+      if(!stf.joinDate)return;
+      const months=monthsDiff(stf.joinDate,today);
+      const grant=legalGrantByMonths(months);
+      if(grant>0&&stf.lastAutoGrant!==String(months)){
+        list[i].paidLeaveTotal=grant;
+        list[i].lastAutoGrant=String(months);granted++;
+      }
+    }
+  });
+  if(granted>0){LS.set('tr_staff',list);showToast(`${granted}名に有給を自動付与しました`,'success');}
+}
+
+function calcLegalPaidLeave(joinDate){
+  if(!joinDate)return 10;
+  const months=monthsDiff(joinDate,dateStr());
+  return legalGrantByMonths(months);
+}
+
+function legalGrantByMonths(months){
+  // 労働基準法の法定付与日数
+  if(months>=132)return 20; // 11年以上
+  if(months>=120)return 19;if(months>=108)return 18;if(months>=96)return 17;
+  if(months>=84)return 16;if(months>=72)return 14;if(months>=60)return 12;
+  if(months>=18)return 11;if(months>=6)return 10;
+  return 0;
+}
+
+function monthsDiff(from,to){
+  const f=new Date(from),t=new Date(to);
+  return(t.getFullYear()-f.getFullYear())*12+(t.getMonth()-f.getMonth());
 }
 
 function logout(){localStorage.removeItem('tr_session');window.location.href='index.html';}

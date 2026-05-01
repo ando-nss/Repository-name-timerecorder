@@ -446,7 +446,7 @@ function renderSummary(){
   const now=new Date();
   const ym=`${now.getFullYear()}-${pad(now.getMonth()+1)}`;
   const settings=LS.get('tr_settings')||{};
-  const recs=(LS.get('tr_records')||[]).filter(r=>r.staffId===sess.id&&r.date.startsWith(ym)&&r.in&&r.out);
+  const recs=(LS.get('tr_records')||[]).filter(r=>r.staffId===sess.id&&r.date.startsWith(ym)&&r.in&&r.out);// 複数回打刻も含めて全集計
   const staff=(LS.get('tr_staff')||[]).find(s=>s.id===sess.id)||{};
   const settings2=LS.get('tr_settings')||{workStart:'09:00',workEnd:'18:00'};
   const stdMin=diffMin(settings2.workStart,settings2.workEnd)-calcBreakMin(settings2.workStart,settings2.workEnd,settings2);
@@ -479,15 +479,28 @@ function renderShiftBadge(){
 }
 
 function loadToday(){
-  const rec=(LS.get('tr_records')||[]).find(r=>r.staffId===sess.id&&r.date===dateStr());
-  if(rec?.in)setInDone(rec.in);
-  if(rec?.out)setOutDone(rec.out);
+  const today=dateStr();
+  const recs=(LS.get('tr_records')||[]).filter(r=>r.staffId===sess.id&&r.date===today);
+  if(!recs.length)return;
+  const last=recs[recs.length-1];
+  if(last.in)setInDone(last.in,recs.length);
+  if(last.out)setOutDone(last.out);
+  // 複数回打刻の場合はボタンを再有効化
+  if(last.out){
+    const settings=LS.get('tr_settings')||{};
+    if(settings.multipleAttendance!==false){
+      document.getElementById('btnIn').className='pbtn pbtn-in';
+      document.getElementById('btnIn').textContent=`⏰ ${recs.length+1}回目の出勤`;
+    }
+  }
 }
 
-function setInDone(t){
+function setInDone(t,no){
   document.getElementById('inDisp').textContent=t;document.getElementById('inDisp').className='ptime in';
-  document.getElementById('inDot').className='dot g';document.getElementById('inStat').textContent='出勤済み';
-  document.getElementById('btnIn').className='pbtn pbtn-in pbtn-done';document.getElementById('btnIn').textContent='✓ 出勤済み';
+  document.getElementById('inDot').className='dot g';
+  document.getElementById('inStat').textContent=no>1?`出勤済み（${no}回目）`:'出勤済み';
+  document.getElementById('btnIn').className='pbtn pbtn-in pbtn-done';
+  document.getElementById('btnIn').textContent=no>1?`✓ ${no}回目出勤済み`:'✓ 出勤済み';
   document.getElementById('btnOut').className='pbtn pbtn-out';
 }
 function setOutDone(t){
@@ -499,20 +512,39 @@ function setOutDone(t){
 function doPunch(){
   const today=dateStr();const loc=document.getElementById('locSel').value;
   const memo=document.getElementById('memoInput').value.trim();
+  const settings=LS.get('tr_settings')||{workStart:'09:00'};
+  const multiOK=settings.multipleAttendance!==false;
   const list=LS.get('tr_records')||[];
-  const idx=list.findIndex(r=>r.staffId===sess.id&&r.date===today);
-  const now=nowTime();const settings=LS.get('tr_settings')||{workStart:'09:00'};
+  const now=nowTime();
   let action='';
 
-  if(idx<0){
-    const flag=now>settings.workStart?'late':'';
-    list.push({id:uid(),staffId:sess.id,staffName:sess.name,date:today,in:now,out:'',location:loc,memo,flag,editedBy:''});
-    action='in';setInDone(now);
-  } else if(!list[idx].out){
+  // 今日の打刻を全て取得
+  const todayRecs=list.filter(r=>r.staffId===sess.id&&r.date===today);
+  // 最後の打刻を確認
+  const lastRec=todayRecs.length?todayRecs[todayRecs.length-1]:null;
+
+  if(!lastRec||lastRec.out){
+    // 出勤打刻（新規 or 複数回目）
+    if(!multiOK&&lastRec&&lastRec.out){
+      showToast('本日の打刻はすでに完了しています','warning');return;
+    }
+    const isFirst=!lastRec;
+    const flag=isFirst&&now>settings.workStart?'late':'';
+    list.push({id:uid(),staffId:sess.id,staffName:sess.name,date:today,in:now,out:'',location:loc,memo,flag,editedBy:'',punchNo:todayRecs.length+1});
+    action='in';
+    setInDone(now,todayRecs.length+1);
+  } else {
+    // 退勤打刻
+    const idx=list.findIndex(r=>r.id===lastRec.id);
     list[idx].out=now;if(memo)list[idx].memo=memo;
     action='out';setOutDone(now);
-  } else {showToast('本日の打刻はすでに完了しています','warning');return;}
+  }
   LS.set('tr_records',list);
+
+  // 締め確定チェック
+  const lockMonths=settings.lockMonths||[];
+  const todayYM=today.slice(0,7);
+  if(lockMonths.includes(todayYM)){showToast('この月は締め処理が完了しています。管理者に連絡してください','error');return;}
 
   // アニメーション
   const ov=document.getElementById('punchOverlay');
@@ -591,17 +623,29 @@ function renderHistory(){
   const recs=(LS.get('tr_records')||[]).filter(r=>r.staffId===sess.id&&r.date.startsWith(ym)).sort((a,b)=>b.date.localeCompare(a.date));
   const el=document.getElementById('histList');
   if(!recs.length){el.innerHTML='<div class="empty">この月の打刻記録はありません</div>';return;}
-  el.innerHTML=recs.map(r=>{
-    const b=calcBreakMin(r.in,r.out,settings);
-    const dur=(r.in&&r.out)?minToHM(Math.max(0,diffMin(r.in,r.out)-b)):'─';
-    const badge=r.flag?`<span class="badge ${FCLASS[r.flag]||''}">${FLAG[r.flag]||r.flag}</span>`:'';
-    return`<div class="hist-row">
-      <div class="h-date">${fmtDate(r.date)}</div>
-      <div class="h-times">
-        <div class="h-item"><div class="lbl">出勤</div><div class="val">${r.in||'─'}</div></div>
-        <div class="h-item"><div class="lbl">退勤</div><div class="val">${r.out||'─'}</div></div>
+  // 日付でグループ化
+  const grouped={};
+  recs.forEach(r=>{if(!grouped[r.date])grouped[r.date]=[];grouped[r.date].push(r);});
+  const dates=Object.keys(grouped).sort((a,b)=>b.localeCompare(a));
+  el.innerHTML=dates.map(date=>{
+    const dayRecs=grouped[date];
+    const totalMin=dayRecs.filter(r=>r.in&&r.out).reduce((s,r)=>{const b=calcBreakMin(r.in,r.out,settings);return s+Math.max(0,diffMin(r.in,r.out)-b);},0);
+    const badge=dayRecs[0]?.flag?`<span class="badge ${FCLASS[dayRecs[0].flag]||''}">${FLAG[dayRecs[0].flag]||dayRecs[0].flag}</span>`:'';
+    const multiLabel=dayRecs.length>1?`<span style="font-size:10px;color:var(--blue);margin-left:4px">${dayRecs.length}回</span>`:'';
+    return`<div class="hist-row" style="flex-direction:column;align-items:flex-start;gap:6px">
+      <div style="display:flex;align-items:center;width:100%;gap:8px">
+        <div class="h-date">${fmtDate(date)}${multiLabel}</div>
+        <div style="flex:1"></div>
+        ${badge}
+        <div class="h-dur">${totalMin?minToHM(totalMin):'─'}</div>
       </div>
-      ${badge}<div class="h-dur">${dur}</div>
+      ${dayRecs.map((r,i)=>`
+        <div style="display:flex;gap:14px;padding:4px 8px;background:var(--g50);border-radius:var(--rs);width:100%;font-size:12px">
+          ${dayRecs.length>1?`<span style="color:var(--g400);min-width:32px">${i+1}回目</span>`:''}
+          <div class="h-item"><div class="lbl">出勤</div><div class="val">${r.in||'─'}</div></div>
+          <div class="h-item"><div class="lbl">退勤</div><div class="val">${r.out||'─'}</div></div>
+          ${r.memo?`<div style="color:var(--g500);font-size:11px;margin-left:auto">${r.memo}</div>`:''}
+        </div>`).join('')}
     </div>`;
   }).join('');
 }
