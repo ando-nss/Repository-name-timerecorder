@@ -605,7 +605,7 @@ tbody tr:hover td{background:var(--g50)}
     <div class="form-group"><label class="form-label">パスワード</label><input class="form-control" id="fPass" type="password"></div>
     <div class="form-group"><label class="form-label">有給付与日数</label><input class="form-control" id="fPaidTotal" type="number" min="0" max="40" value="10"></div>
     <div class="form-group"><label class="form-label">有給消化済み</label><input class="form-control" id="fPaidUsed" type="number" min="0" max="40" value="0"></div>
-    <div class="form-group" style="grid-column:span 2"><label class="form-label">入社日</label><input class="form-control" id="fJoinDate" type="date"></div>
+    <div class="form-group" style="grid-column:span 2" id="fJoinDateGroup"><label class="form-label">入社日 <span style="font-size:10px;color:var(--blue);font-weight:400">（入社日ベースの有給自動計算に必要）</span></label><input class="form-control" id="fJoinDate" type="date"></div>
   </div>
   <div style="background:var(--g50);border-radius:var(--rs);padding:10px;margin-top:4px">
     <div class="toggle-row"><div><div class="toggle-lbl">打刻ログイン許可</div><div class="toggle-sub">自分でログインして打刻</div></div><input type="checkbox" id="fLogin"></div>
@@ -1285,7 +1285,7 @@ function openStaffModal(id){
     document.getElementById('fId').value=s.id;
     document.getElementById('fIdDisplay').textContent=s.id;
     document.getElementById('fName').value=s.name;document.getElementById('fYomi').value=s.yomi||'';
-    document.getElementById('fDept').value=s.dept;document.getElementById('fPunch').value=s.punchMethod||'manual';if(document.getElementById('fJoinDate'))document.getElementById('fJoinDate').value=s.joinDate||'';
+    document.getElementById('fDept').value=s.dept;document.getElementById('fPunch').value=s.punchMethod||'manual';if(document.getElementById('fJoinDate'))document.getElementById('fJoinDate').value=s.joinDate||'';updateJoinDateVisibility();
     document.getElementById('fLogin').checked=!!s.loginEnabled;document.getElementById('fHist').checked=!!s.historyEnabled;document.getElementById('fPaidView').checked=!!s.paidViewEnabled;document.getElementById('fBreakBtn').checked=!!s.breakBtnEnabled;
     document.getElementById('fPass').value='';document.getElementById('fPass').placeholder='変更する場合のみ';
     document.getElementById('fPaidTotal').value=s.paidLeaveTotal||10;
@@ -1301,8 +1301,24 @@ function openStaffModal(id){
     document.getElementById('fPunch').value='manual';document.getElementById('fLogin').checked=true;document.getElementById('fHist').checked=false;document.getElementById('fPaidView').checked=true;document.getElementById('fBreakBtn').checked=false;
     document.getElementById('fPass').value='';document.getElementById('fPass').placeholder='ログイン用パスワード';
     document.getElementById('fPaidTotal').value=10;document.getElementById('fPaidUsed').value=0;
+    if(document.getElementById('fJoinDate'))document.getElementById('fJoinDate').value='';
+    updateJoinDateVisibility();
   }
   openModal('staffModal');
+}
+
+// 有給付与方式に応じて入社日欄を表示/非表示
+function updateJoinDateVisibility(){
+  const s=LS.get('tr_settings')||{};
+  const mode=s.paidLeaveMode||'fixed';
+  const needJoinDate=mode==='auto'||mode==='both';
+  const group=document.getElementById('fJoinDateGroup');
+  if(group){
+    group.style.display=needJoinDate?'':'none';
+    // 非表示の場合はバリデーション不要にする
+    const input=document.getElementById('fJoinDate');
+    if(input)input.required=needJoinDate;
+  }
 }
 
 function genStaffId(){
@@ -1934,7 +1950,7 @@ function saveDetailSettings(){
   s.paidLeaveMode=el('setPaidMode')?.value||'fixed';
   s.paidLeaveFixedMonth=parseInt(el('setPaidMonth')?.value)||4;
   s.paidLeaveFixedDay=parseInt(el('setPaidDay')?.value)||1;
-  LS.set('tr_settings',s);showToast('詳細設定を保存しました','success');
+  LS.set('tr_settings',s);showToast('詳細設定を保存しました','success');updateJoinDateVisibility();
 }
 
 /* ---- 有給自動付与チェック ---- */
@@ -1996,6 +2012,9 @@ function logout(){localStorage.removeItem('tr_session');window.location.href='in
 ['bd0_h','bd0_m','bd1_h','bd1_m'].forEach(id=>document.getElementById(id)?.addEventListener('input',updateBreakPreview));
 
 init();
+// 起動時に入社日欄の表示制御・有給自動付与チェック
+updateJoinDateVisibility();
+checkAutoGrantPaidLeave();
 </script>
 </body>
 </html>
