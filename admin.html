@@ -582,6 +582,8 @@ tbody tr:hover td{background:var(--g50)}
             </div>
           </div>
         </div>
+        <!-- 入社日未入力エラー表示エリア -->
+        <div id="paidModeError"></div>
       </div>
       <div style="margin-top:12px"><button class="btn btn-primary" onclick="saveDetailSettings()">詳細設定を保存</button></div>
     </div>
@@ -1938,19 +1940,72 @@ function onPaidModeChange(){
   const mode=document.getElementById('setPaidMode')?.value||'fixed';
   const fg=document.getElementById('paidFixedGroup');
   if(fg)fg.style.display=(mode==='auto')?'none':'';
+
+  // エラーエリアをクリア
+  const errEl=document.getElementById('paidModeError');
+  if(!errEl)return;
+
+  // 入社日が必要なモードの場合、リアルタイムで欠損をプレビュー表示
+  if(mode==='auto'||mode==='both'){
+    const missing=getStaff().filter(s=>!s.joinDate);
+    if(missing.length>0){
+      const names=missing.map(s=>s.name).join('、');
+      errEl.innerHTML=`
+        <div style="background:var(--amber-l);border:1px solid #fcd34d;border-radius:var(--rs);padding:10px 14px;margin-top:10px">
+          <div style="font-size:12px;font-weight:700;color:var(--amber);margin-bottom:3px">⚠️ 入社日が未入力のスタッフがいます（保存前に登録が必要）</div>
+          <div style="font-size:12px;color:var(--amber)">${names}</div>
+          <button class="btn btn-secondary btn-sm" style="margin-top:8px" onclick="showView('staff')">スタッフ管理へ →</button>
+        </div>`;
+    } else {
+      errEl.innerHTML=`<div style="background:var(--green-l);border:1px solid #bbf7d0;border-radius:var(--rs);padding:8px 14px;margin-top:10px;font-size:12px;color:var(--green)">✓ 全スタッフの入社日が登録済みです。このまま保存できます。</div>`;
+    }
+  } else {
+    errEl.innerHTML='';
+  }
 }
 
 function saveDetailSettings(){
-  const s=LS.get('tr_settings')||{};
   const el=id=>document.getElementById(id);
+  const newMode=el('setPaidMode')?.value||'fixed';
+
+  // 入社日ベースの自動計算を選んだ場合、全スタッフの入社日をチェック
+  if(newMode==='auto'||newMode==='both'){
+    const missing=getStaff().filter(s=>!s.joinDate);
+    if(missing.length>0){
+      const names=missing.map(s=>s.name).join('、');
+      // エラーメッセージを設定画面内に表示
+      const errEl=document.getElementById('paidModeError');
+      if(errEl){
+        errEl.innerHTML=`
+          <div style="background:var(--red-l);border:1px solid #fca5a5;border-radius:var(--rs);padding:12px 14px;margin-top:10px">
+            <div style="font-size:13px;font-weight:700;color:var(--red);margin-bottom:4px">⚠️ 入社日が未入力のスタッフがいます</div>
+            <div style="font-size:12px;color:var(--red);margin-bottom:8px">以下のスタッフの入社日を先に登録してください：</div>
+            <div style="font-size:12px;font-weight:600;color:var(--red);margin-bottom:10px">${names}</div>
+            <button class="btn btn-secondary btn-sm" onclick="showView('staff');closeModal && closeModal()">スタッフ管理へ →</button>
+          </div>`;
+        errEl.scrollIntoView({behavior:'smooth',block:'nearest'});
+      }
+      return; // 保存しない
+    }
+  }
+
+  // バリデーションOK → 保存
+  const s=LS.get('tr_settings')||{};
   s.dayBoundaryHour=parseInt(el('setDayBoundary')?.value)||5;
   s.roundingUnit=parseInt(el('setRoundingUnit')?.value)||1;
   s.roundingType=el('setRoundingType')?.value||'floor';
   s.multipleAttendance=el('setMultiAtt')?.value!=='false';
-  s.paidLeaveMode=el('setPaidMode')?.value||'fixed';
+  s.paidLeaveMode=newMode;
   s.paidLeaveFixedMonth=parseInt(el('setPaidMonth')?.value)||4;
   s.paidLeaveFixedDay=parseInt(el('setPaidDay')?.value)||1;
-  LS.set('tr_settings',s);showToast('詳細設定を保存しました','success');updateJoinDateVisibility();
+  LS.set('tr_settings',s);
+
+  // エラーメッセージをクリア
+  const errEl=document.getElementById('paidModeError');
+  if(errEl)errEl.innerHTML='';
+
+  showToast('詳細設定を保存しました','success');
+  updateJoinDateVisibility();
 }
 
 /* ---- 有給自動付与チェック ---- */
