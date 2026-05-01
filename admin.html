@@ -605,9 +605,18 @@ tbody tr:hover td{background:var(--g50)}
     <div class="form-group"><label class="form-label">部署</label><select class="form-control" id="fDept"></select></div>
     <div class="form-group"><label class="form-label">打刻方法</label><select class="form-control" id="fPunch"><option value="manual">手動打刻</option><option value="ic">ICカード</option><option value="both">両方</option></select></div>
     <div class="form-group"><label class="form-label">パスワード</label><input class="form-control" id="fPass" type="password"></div>
-    <div class="form-group"><label class="form-label">有給付与日数</label><input class="form-control" id="fPaidTotal" type="number" min="0" max="40" value="10"></div>
-    <div class="form-group"><label class="form-label">有給消化済み</label><input class="form-control" id="fPaidUsed" type="number" min="0" max="40" value="0"></div>
-    <div class="form-group" style="grid-column:span 2" id="fJoinDateGroup"><label class="form-label">入社日 <span style="font-size:10px;color:var(--blue);font-weight:400">（入社日ベースの有給自動計算に必要）</span></label><input class="form-control" id="fJoinDate" type="date"></div>
+  </div>
+  <!-- 有給・入社日 -->
+  <div style="border-top:1px solid var(--g100);margin:10px 0 10px;padding-top:10px">
+    <div style="font-size:11px;font-weight:700;color:var(--g500);letter-spacing:.04em;margin-bottom:8px">有給設定</div>
+    <div class="form-grid2">
+      <div class="form-group"><label class="form-label">有給付与日数</label><input class="form-control" id="fPaidTotal" type="number" min="0" max="40" value="10"></div>
+      <div class="form-group"><label class="form-label">有給消化済み日数</label><input class="form-control" id="fPaidUsed" type="number" min="0" max="40" value="0"></div>
+      <div class="form-group" style="grid-column:span 2" id="fJoinDateGroup">
+        <label class="form-label" id="fJoinDateLabel">入社日 <span style="font-size:10px;color:var(--g400);font-weight:400">（任意・記録用）</span></label>
+        <input class="form-control" id="fJoinDate" type="date">
+      </div>
+    </div>
   </div>
   <div style="background:var(--g50);border-radius:var(--rs);padding:10px;margin-top:4px">
     <div class="toggle-row"><div><div class="toggle-lbl">打刻ログイン許可</div><div class="toggle-sub">自分でログインして打刻</div></div><input type="checkbox" id="fLogin"></div>
@@ -1309,18 +1318,20 @@ function openStaffModal(id){
   openModal('staffModal');
 }
 
-// 有給付与方式に応じて入社日欄を表示/非表示
+// 有給付与方式に応じて入社日欄のラベルを切り替え（常に表示）
 function updateJoinDateVisibility(){
   const s=LS.get('tr_settings')||{};
   const mode=s.paidLeaveMode||'fixed';
   const needJoinDate=mode==='auto'||mode==='both';
-  const group=document.getElementById('fJoinDateGroup');
-  if(group){
-    group.style.display=needJoinDate?'':'none';
-    // 非表示の場合はバリデーション不要にする
-    const input=document.getElementById('fJoinDate');
-    if(input)input.required=needJoinDate;
+  const label=document.getElementById('fJoinDateLabel');
+  if(label){
+    label.innerHTML=needJoinDate
+      ?'入社日 <span style="font-size:10px;color:var(--blue);font-weight:600">★ 必須（自動計算に使用）</span>'
+      :'入社日 <span style="font-size:10px;color:var(--g400);font-weight:400">（任意・記録用）</span>';
   }
+  // 入社日欄は常に表示（非表示にしない）
+  const group=document.getElementById('fJoinDateGroup');
+  if(group)group.style.display='';
 }
 
 function genStaffId(){
